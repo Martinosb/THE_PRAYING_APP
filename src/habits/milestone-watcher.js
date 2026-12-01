@@ -3,6 +3,7 @@ import { router, usePathname } from "expo-router";
 import { usePrayer } from "../context";
 import { usePrefs } from "../prefs";
 import { useInsights, useToday } from "./use-insights";
+import { isWithin } from "./paths";
 
 // Screens where a celebration would interrupt something.
 const busy = [
@@ -15,11 +16,6 @@ const busy = [
   "/category",
   "/answered",
 ];
-
-// Whole path segments only: "/prayer" is not inside "/pray".
-export function isWithin(pathname, path) {
-  return pathname === path || pathname.startsWith(path + "/");
-}
 
 /**
  * Celebrates each newly earned milestone once. Milestones that were already

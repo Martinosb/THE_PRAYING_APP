@@ -30,6 +30,22 @@ export const defaultPrefs = {
 
 /** @typedef {typeof defaultPrefs} Prefs */
 
+/** Whether any prayer book on this device (guest or account) has content. */
+function usedBefore() {
+  try {
+    if (storage.getItemSync("daily-time")) return true;
+    const keys = storage.getAllKeysSync?.() ?? ["book.v1.guest"];
+    return keys
+      .filter((key) => key.startsWith("book.v1."))
+      .some((key) => {
+        const book = JSON.parse(storage.getItemSync(key) || "null");
+        return !!(book?.requests?.length || book?.logs?.length);
+      });
+  } catch {
+    return false;
+  }
+}
+
 /** @returns {Prefs} */
 function readPrefs() {
   let saved = {};
@@ -48,13 +64,8 @@ function readPrefs() {
     } catch {
       // No earlier reminder.
     }
-    // Anyone who used the app before onboarding existed has a book already.
-    try {
-      const guest = JSON.parse(storage.getItemSync("book.v1.guest") || "null");
-      if (guest?.requests?.length) prefs.onboarded = true;
-    } catch {
-      // Treat as a new person.
-    }
+    // Anyone who used the app before onboarding existed skips it.
+    if (usedBefore()) prefs.onboarded = true;
   }
   setHapticsEnabled(prefs.haptics);
   return prefs;

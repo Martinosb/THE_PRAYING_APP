@@ -79,6 +79,10 @@ export default function PrayerDetail() {
 
   const active = request.status === "active";
   const prayedToday = logs.some((log) => log.prayed_on === today);
+  // Only a one-tap prayer can be undone; notes and timed prayers stay.
+  const quickToday = logs.some(
+    (log) => log.prayed_on === today && !log.note && !log.duration_minutes,
+  );
   const pinned = !!book.prayerQueue?.pinned?.includes(request.id);
   const category = book.categories.find(
     (item) => item.id === request.category_id,
@@ -201,7 +205,10 @@ export default function PrayerDetail() {
               <Button
                 variant="secondary"
                 icon="check"
-                label="Prayed today. Tap to undo."
+                label={
+                  quickToday ? "Prayed today. Tap to undo." : "Prayed today"
+                }
+                disabled={!quickToday}
                 onPress={() => actions.undoPrayed(request, today)}
                 testID="detail-prayed-today"
               >

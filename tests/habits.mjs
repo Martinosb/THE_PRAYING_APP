@@ -15,6 +15,7 @@ import {
 } from "../src/habits/streak.js";
 import { evaluateMilestones } from "../src/habits/milestones.js";
 import { verseOfDay } from "../src/habits/verses.js";
+import { isWithin } from "../src/habits/paths.js";
 
 const set = (...dates) => new Set(dates);
 
@@ -212,5 +213,15 @@ assert.notEqual(verseOfDay("2026-03-10"), verseOfDay("2026-03-11"));
     ["noted"],
   );
 }
+
+// Celebrations wait on busy screens, matched by whole path segment.
+assert.equal(isWithin("/pray", "/pray"), true);
+assert.equal(isWithin("/pray/summary", "/pray"), true);
+assert.equal(
+  isWithin("/prayer", "/pray"),
+  false,
+  "request detail is not Pray mode",
+);
+assert.equal(isWithin("/new", "/new"), true);
 
 console.log("habits: all checks passed");

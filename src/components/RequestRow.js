@@ -4,13 +4,14 @@ import Animated, {
   Extrapolation,
   FadeIn,
   FadeOut,
+  ZoomIn,
   interpolate,
   useAnimatedStyle,
 } from "react-native-reanimated";
 import Swipeable from "react-native-gesture-handler/ReanimatedSwipeable";
 import { radius, space } from "../design/tokens";
 import { haptic } from "../motion/haptics";
-import { listLayout } from "../motion/layout";
+import { listLayout, nativeOnly } from "../motion/layout";
 import { useAppTheme } from "../theme";
 import { Icon } from "./Icon";
 import { PressableScale } from "./PressableScale";
@@ -117,7 +118,21 @@ export function RequestRow({
           >
             {request.title}
           </Text>
-          {pinned && <Icon name="pin" size={13} color="gold" filled />}
+          {pinned && (
+            <Animated.View
+              entering={nativeOnly(
+                ZoomIn.springify().duration(420).dampingRatio(0.55),
+              )}
+            >
+              <Icon
+                name="pin"
+                size={13}
+                color="gold"
+                filled
+                style={{ transform: [{ rotate: "-20deg" }] }}
+              />
+            </Animated.View>
+          )}
         </View>
         {!!detail && (
           <Text variant="callout" color="muted" numberOfLines={1}>
