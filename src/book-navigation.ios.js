@@ -20,13 +20,13 @@ export default function BookNavigation() {
       }
       disableTransparentOnScrollEdge
     >
-      <NativeTabs.Trigger name="index">
+      <NativeTabs.Trigger name="(today)">
         <NativeTabs.Trigger.Icon
           sf={{ default: "sun.horizon", selected: "sun.horizon.fill" }}
         />
         <NativeTabs.Trigger.Label>Today</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="requests">
+      <NativeTabs.Trigger name="(requests)">
         <NativeTabs.Trigger.Icon
           sf={{ default: "book.closed", selected: "book.closed.fill" }}
         />

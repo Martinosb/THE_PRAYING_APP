@@ -9,8 +9,16 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { BackControl } from "./back-control";
+import { PrayerConfetti } from "./prayer-confetti";
 import { T, useUI } from "./ui";
-export function Frame({ children, tab = undefined, back = false }) {
+export function Frame({
+  children,
+  tab = undefined,
+  back = false,
+  headerAction = undefined,
+  bottomAction = undefined,
+  celebration = 0,
+}) {
   const { c, s } = useUI();
   return (
     <SafeAreaView style={s.body}>
@@ -23,14 +31,27 @@ export function Frame({ children, tab = undefined, back = false }) {
           contentContainerStyle={s.page}
         >
           {back && (
-            <BackControl
-              onPress={() =>
-                router.canGoBack() ? router.back() : router.replace("/")
-              }
-            />
+            headerAction ? (
+              <View style={[s.row, { justifyContent: "space-between" }]}>
+                <BackControl onPress={goBack} />
+                {headerAction}
+              </View>
+            ) : (
+              <BackControl onPress={goBack} />
+            )
           )}
           {children}
         </ScrollView>
+        {bottomAction && (
+          <View
+            style={[
+              s.page,
+              { paddingTop: 10, paddingBottom: 10, alignItems: "flex-end" },
+            ]}
+          >
+            {bottomAction}
+          </View>
+        )}
         {tab && Platform.OS !== "ios" && (
           <View
             style={{
@@ -45,6 +66,7 @@ export function Frame({ children, tab = undefined, back = false }) {
               <Pressable
                 key={name}
                 accessibilityRole="tab"
+                aria-selected={name === tab}
                 accessibilityState={{ selected: name === tab }}
                 onPress={() =>
                   router.replace(["/", "/requests", "/settings"][i])
@@ -78,9 +100,16 @@ export function Frame({ children, tab = undefined, back = false }) {
           </View>
         )}
       </KeyboardAvoidingView>
+      {celebration > 0 && <PrayerConfetti key={celebration} />}
     </SafeAreaView>
   );
 }
+
+function goBack() {
+  if (router.canGoBack()) router.back();
+  else router.replace("/");
+}
+
 export function useAction() {
   const { c } = useUI();
   const [error, setError] = useState(""),

@@ -18,8 +18,8 @@ export function selectPrayerQueue(book, today) {
   );
   const active = book.requests.filter((request) => request.status === "active");
   const remaining = active.filter((request) => !prayedToday.has(request.id));
-  const suggestions = remaining
-    .filter((request) => !skipped.has(request.id))
+  const eligible = remaining.filter((request) => !skipped.has(request.id));
+  const suggestions = eligible
     .map((request) => ({
       request,
       pinned: pinned.has(request.id),
@@ -35,8 +35,10 @@ export function selectPrayerQueue(book, today) {
     .slice(0, 3);
   return {
     suggestions,
-    hasActive: active.length > 0,
-    hasSkipped: remaining.some((request) => skipped.has(request.id)),
+    activeCount: active.length,
+    prayedCount: prayedToday.size,
+    queuedCount: eligible.length,
+    hasSkipped: remaining.length > eligible.length,
   };
 }
 

@@ -1,11 +1,13 @@
 import React, { useState } from "react";
 import { View } from "react-native";
+import * as Haptics from "expo-haptics";
 import { router, useLocalSearchParams } from "expo-router";
 import { randomUUID } from "expo-crypto";
 import { usePrayer } from "../context";
 import { apply } from "../book";
 import { findCategory } from "../categories";
-import { Frame, useAction } from "../frame";
+import { FormSheet } from "../form-sheet";
+import { useAction } from "../frame";
 import { T, Field, Button, useUI } from "../ui";
 
 export default function RequestFormScreen() {
@@ -14,9 +16,9 @@ export default function RequestFormScreen() {
   const request = book?.requests.find((item) => item.id === id);
   if (!book || (id && !request))
     return (
-      <Frame back>
+      <FormSheet title={id ? "Edit request" : "New request"}>
         <T>{book ? "Request unavailable." : "Opening request…"}</T>
-      </Frame>
+      </FormSheet>
     );
   const categoryId = request?.category_id ?? category;
   const initialCategory = book.categories.find(
@@ -32,7 +34,7 @@ export default function RequestFormScreen() {
 }
 
 function RequestForm({ request, initialCategory }) {
-  const { s } = useUI();
+  const { c, s } = useUI();
   const { book, edit, sync } = usePrayer();
   const [original] = useState(request);
   const [categoryAtOpen] = useState(initialCategory);
@@ -40,7 +42,14 @@ function RequestForm({ request, initialCategory }) {
   const [details, setDetails] = useState(request?.details ?? "");
   const [name, setName] = useState(initialCategory?.name ?? "");
   const [categoryId, setCategoryId] = useState(initialCategory?.id);
+  const [customCategory, setCustomCategory] = useState(false);
   const { act, error, busy } = useAction();
+  const choices = book.categories.length
+    ? book.categories
+    : [{ name: "Personal" }, { name: "Family" }, { name: "Community" }];
+  const options = choices.some((item) => item.name.toLowerCase() === "personal")
+    ? choices
+    : [{ name: "Personal" }, ...choices];
 
   async function save() {
     const trimmedTitle = title.trim();
@@ -87,14 +96,14 @@ function RequestForm({ request, initialCategory }) {
           : next
         : apply(next, 1, { id, ...fields, status: "active", created_at });
     });
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
     sync();
     if (original && router.canGoBack()) router.back();
     else router.replace({ pathname: "/prayer", params: { id } });
   }
 
   return (
-    <Frame back>
-      <T style={s.title}>{original ? "Edit request" : "New request"}</T>
+    <FormSheet title={original ? "Edit request" : "New request"} busy={busy}>
       <Field
         label="Prayer request"
         placeholder="What are you praying for?"
@@ -109,38 +118,49 @@ function RequestForm({ request, initialCategory }) {
         onChangeText={setDetails}
         maxLength={Math.max(2000, original?.details?.length ?? 0)}
       />
-      <Field
-        label="Category"
-        placeholder="Personal"
-        value={name}
-        onChangeText={(value) => {
-          setName(value);
-          setCategoryId(undefined);
-        }}
-        maxLength={Math.max(80, categoryAtOpen?.name.length ?? 0)}
-      />
-      <View style={s.wrap}>
-        {(book.categories.length
-          ? book.categories
-          : [{ name: "Personal" }, { name: "Family" }, { name: "Community" }]
-        ).map((item) => (
-          <Button
-            key={item.id ?? item.name}
-            quiet
-            selected={name === item.name}
-            onPress={() => {
-              setName(item.name);
-              setCategoryId(item.id);
-            }}
-          >
-            {item.name}
+      <View style={{ gap: 6 }}>
+        <T style={{ fontWeight: "600", color: c.text }}>Category</T>
+        <View style={s.wrap}>
+          {options.map((item) => (
+            <Button
+              key={item.id ?? item.name}
+              quiet
+              selected={!customCategory && (name || "Personal").toLowerCase() === item.name.toLowerCase()}
+              onPress={() => {
+                void Haptics.selectionAsync().catch(() => {});
+                setCustomCategory(false);
+                setName(item.name);
+                setCategoryId(item.id);
+              }}
+            >
+              {item.name}
+            </Button>
+          ))}
+          <Button quiet selected={customCategory} onPress={() => {
+            if (customCategory) return;
+            void Haptics.selectionAsync().catch(() => {});
+            setCustomCategory(true);
+            setName("");
+            setCategoryId(undefined);
+          }}>
+            New category
           </Button>
-        ))}
+        </View>
+        {customCategory && (
+          <Field
+            label="New category name"
+            autoFocus
+            placeholder="Category name"
+            value={name}
+            onChangeText={setName}
+            maxLength={60}
+          />
+        )}
       </View>
       {error}
-      <Button disabled={busy} onPress={() => act(save)}>
+      <Button disabled={busy || !title.trim() || (customCategory && !name.trim())} onPress={() => act(save)}>
         {original ? "Save changes" : "Save request"}
       </Button>
-    </Frame>
+    </FormSheet>
   );
 }

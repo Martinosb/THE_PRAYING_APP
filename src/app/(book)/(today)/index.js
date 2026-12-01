@@ -1,19 +1,19 @@
 import React, { useEffect, useState } from "react";
-import { AppState, View, Image, Pressable } from "react-native";
+import { AppState, View, Pressable } from "react-native";
 import { randomUUID } from "expo-crypto";
 import { router } from "expo-router";
-import { Frame, useAction } from "../../frame";
-import { usePrayer } from "../../context";
-import { T, serif, Button, useUI } from "../../ui";
-import icon from "../../../assets/icon.png";
-import { day, recordPrayer } from "../../book";
-import { prayerQueueReason, selectPrayerQueue } from "../../prayer-queue";
+import { Frame, useAction } from "../../../frame";
+import { usePrayer } from "../../../context";
+import { T, serif, Button, useUI } from "../../../ui";
+import { day, recordPrayer } from "../../../book";
+import { prayerQueueReason, selectPrayerQueue } from "../../../prayer-queue";
 
 function openPrayer(id) {
-  router.push({ pathname: "/prayer", params: { id } });
+  router.push({ pathname: "/(book)/(today)/prayer", params: { id } });
 }
 
 export default function Today() {
+  const [celebration, setCelebration] = useState(0);
   const { c, s } = useUI();
   const { book, edit, sync, status } = usePrayer();
   const { act, busy, error } = useAction();
@@ -46,10 +46,18 @@ export default function Today() {
   );
   const dates = new Set(book?.logs.map((l) => l.prayed_on));
 
+  const daysPrayed = days.filter((date) => dates.has(day(date))).length;
+
   function markPrayed() {
     return act(async () => {
       const prayedAt = new Date();
-      await edit((old) => recordPrayer(old, focus.id, prayedAt, randomUUID));
+      let recorded = false;
+      await edit((old) => {
+        const next = recordPrayer(old, focus.id, prayedAt, randomUUID);
+        recorded = next !== old;
+        return next;
+      });
+      if (recorded) setCelebration((previous) => previous + 1);
       sync();
     });
   }
@@ -82,13 +90,36 @@ export default function Today() {
   }
 
   return (
-    <Frame tab="Today">
-      <View style={[s.row, { justifyContent: "space-between" }]}>
-        <T style={[s.heading, { fontSize: 23 }]}>The Praying App</T>
-        <T style={s.kicker}>PRAYER BOOK</T>
-      </View>
-      <View style={s.rule} />
-      <View>
+    <Frame
+      tab="Today"
+      celebration={celebration}
+      bottomAction={
+        book ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="New request"
+            onPress={() => router.push("/new")}
+            style={({ pressed }) => ({
+              width: 48,
+              height: 48,
+              borderRadius: 24,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: c.accent,
+              opacity: pressed ? 0.84 : 1,
+            })}
+          >
+            <T
+              allowFontScaling={false}
+              style={{ color: c.onAccent, fontSize: 29, lineHeight: 34 }}
+            >
+              +
+            </T>
+          </Pressable>
+        ) : null
+      }
+    >
+      <View style={{ gap: 4 }}>
         <T style={s.kicker}>
           {now
             .toLocaleDateString(undefined, {
@@ -98,22 +129,25 @@ export default function Today() {
             })
             .toUpperCase()}
         </T>
-        <T style={s.title}>Today’s prayers</T>
+        <T accessibilityRole="header" style={s.title}>
+          Today’s prayers
+        </T>
+        {queue && (queue.queuedCount > 0 || queue.hasSkipped) && (
+          <T accessibilityLiveRegion="polite">
+            {queue.prayedCount > 0
+              ? `You’ve prayed for ${queue.prayedCount} ${queue.prayedCount === 1 ? "request" : "requests"} today · ${queue.queuedCount} in your queue`
+              : `${queue.queuedCount} ${queue.queuedCount === 1 ? "request" : "requests"} in your queue`}
+          </T>
+        )}
       </View>
       {!book && <T>{status || "Opening your prayer book…"}</T>}
       {book && (
         <View style={s.card}>
-          <View style={[s.row, { justifyContent: "space-between" }]}>
-            <T style={[s.kicker, { color: c.featuredAccent, flexShrink: 1 }]}>
-              {focus
-                ? (category?.name || "Prayer").toUpperCase()
-                : "PRAYER QUEUE"}
+          {focus && (
+            <T style={[s.kicker, { color: c.featuredAccent }]}>
+              {(category?.name || "Prayer").toUpperCase()}
             </T>
-            <Image
-              source={icon}
-              style={{ width: 54, height: 54, borderRadius: 12 }}
-            />
-          </View>
+          )}
           <T
             style={{
               fontFamily: serif,
@@ -125,8 +159,8 @@ export default function Today() {
             {focus?.title ||
               (queue.hasSkipped
                 ? "All remaining prayers skipped"
-                : queue.hasActive
-                  ? "You’ve prayed for every active request today"
+                : queue.activeCount > 0
+                  ? `You prayed for ${queue.activeCount === 1 ? "your active request" : `all ${queue.activeCount} active requests`} today.`
                   : "What’s on your heart?")}
           </T>
           {focus ? (
@@ -140,7 +174,7 @@ export default function Today() {
                 </T>
               )}
               <Button disabled={busy} onPress={markPrayed} featured>
-                Prayed
+                Mark as prayed
               </Button>
               <View style={s.wrap}>
                 <Button quiet onPress={() => openPrayer(focus.id)}>
@@ -180,7 +214,8 @@ export default function Today() {
                 borderColor: c.divider,
                 borderWidth: 1,
                 borderRadius: 12,
-                padding: 14,
+                paddingHorizontal: 16,
+                paddingVertical: 10,
               })}
             >
               <T numberOfLines={2} style={{ color: c.text, fontWeight: "600" }}>
@@ -191,56 +226,58 @@ export default function Today() {
           ))}
         </View>
       )}
-      <View style={{ gap: 12 }}>
-        <T style={s.heading}>Your rhythm</T>
-        <T>
-          {dates.size
-            ? "Days you prayed this past week"
-            : "Days you pray will appear here."}
-        </T>
-        <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-          {days.map((date) => {
-            const key = day(date),
-              yes = dates.has(key);
-            return (
-              <View
-                key={key}
-                accessible
-                accessibilityLabel={
-                  date.toDateString() +
-                  (yes ? ", prayed" : ", no prayer logged")
-                }
-                style={{ alignItems: "center", gap: 6, flex: 1 }}
-              >
-                <T style={{ fontSize: 13 }}>
-                  {date.toLocaleDateString(undefined, { weekday: "narrow" })}
-                </T>
+      {book && (book.requests.length > 0 || dates.size > 0) && (
+        <View style={{ gap: 12 }}>
+          <T accessibilityRole="header" style={s.heading}>Your rhythm</T>
+          <T>
+            {daysPrayed
+              ? `You prayed on ${daysPrayed} of the last 7 days.`
+              : "Your last 7 days"}
+          </T>
+          <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+            {days.map((date) => {
+              const key = day(date),
+                yes = dates.has(key);
+              return (
                 <View
-                  style={{
-                    width: 28,
-                    height: 28,
-                    borderRadius: 14,
-                    alignItems: "center",
-                    justifyContent: "center",
-                    backgroundColor: yes ? c.accent : "transparent",
-                    borderColor: key === today ? c.accent : "transparent",
-                    borderWidth: 1,
-                  }}
+                  key={key}
+                  accessible
+                  accessibilityLabel={
+                    date.toDateString() +
+                    (yes ? ", prayed" : ", no prayer logged")
+                  }
+                  style={{ alignItems: "center", gap: 6, flex: 1 }}
                 >
-                  <T
-                    style={{ color: yes ? c.onAccent : c.muted, fontSize: 13 }}
-                  >
-                    {yes ? "✓" : date.getDate()}
+                  <T style={{ fontSize: 13 }}>
+                    {date.toLocaleDateString(undefined, { weekday: "narrow" })}
                   </T>
+                  <View
+                    style={{
+                      width: 28,
+                      minHeight: 28,
+                      borderRadius: 14,
+                      alignItems: "center",
+                      justifyContent: "center",
+                      backgroundColor: yes ? c.accent : "transparent",
+                      borderColor: key === today ? c.accent : "transparent",
+                      borderWidth: 1,
+                    }}
+                  >
+                    <T
+                      style={{ color: yes ? c.onAccent : c.muted, fontSize: 13 }}
+                    >
+                      {yes ? "✓" : date.getDate()}
+                    </T>
+                  </View>
                 </View>
-              </View>
-            );
-          })}
+              );
+            })}
+          </View>
+          <Button quiet onPress={() => router.push("/progress")}>
+            View progress
+          </Button>
         </View>
-        <Button quiet onPress={() => router.push("/progress")}>
-          View progress
-        </Button>
-      </View>
+      )}
     </Frame>
   );
 }

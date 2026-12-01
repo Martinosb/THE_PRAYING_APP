@@ -1,11 +1,11 @@
 import React, { useState } from "react";
 import { View, Pressable, ScrollView } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
-import { Frame } from "../../frame";
-import { usePrayer } from "../../context";
-import { T, Button, useUI } from "../../ui";
-import { categoryColor } from "../../categories";
-import { formatPrayerDate, requestStats } from "../../prayer-stats";
+import { Frame } from "../../../frame";
+import { usePrayer } from "../../../context";
+import { T, Button, useUI } from "../../../ui";
+import { categoryColor } from "../../../categories";
+import { formatPrayerDate, requestStats } from "../../../prayer-stats";
 const statuses = ["active", "answered", "archived", "all"];
 const statusLabel = (value) =>
   value === "all" ? "All statuses" : value[0].toUpperCase() + value.slice(1);
@@ -134,7 +134,7 @@ export default function Requests() {
                     key={row.id}
                     onPress={() =>
                       router.push({
-                        pathname: "/prayer",
+                        pathname: "/(book)/(requests)/prayer",
                         params: { id: row.id },
                       })
                     }

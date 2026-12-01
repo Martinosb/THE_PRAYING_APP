@@ -3,8 +3,9 @@ import { randomUUID } from "expo-crypto";
 import { router, useLocalSearchParams } from "expo-router";
 import { apply, groups } from "../book";
 import { usePrayer } from "../context";
-import { Frame, useAction } from "../frame";
-import { Button, Field, T, useUI } from "../ui";
+import { FormSheet } from "../form-sheet";
+import { useAction } from "../frame";
+import { Button, Field, T } from "../ui";
 
 export default function Scripture() {
   const { id } = useLocalSearchParams();
@@ -12,15 +13,14 @@ export default function Scripture() {
   const request = book?.requests.find((item) => item.id === id);
   if (!request)
     return (
-      <Frame back>
+      <FormSheet title="Add scripture or quote" compact>
         <T>{book ? "Request unavailable." : "Opening request…"}</T>
-      </Frame>
+      </FormSheet>
     );
   return <ScriptureForm key={owner + request.id} request={request} />;
 }
 
 function ScriptureForm({ request }) {
-  const { s } = useUI();
   const { edit, sync } = usePrayer();
   const { act, error, busy } = useAction();
   const [content, setContent] = useState("");
@@ -48,8 +48,7 @@ function ScriptureForm({ request }) {
   }
 
   return (
-    <Frame back>
-      <T style={s.title}>Add scripture or quote</T>
+    <FormSheet title="Add scripture or quote" busy={busy} compact>
       <Field
         label="Scripture or quote"
         multiline
@@ -68,6 +67,6 @@ function ScriptureForm({ request }) {
       <Button disabled={busy} onPress={() => act(save)}>
         Save scripture or quote
       </Button>
-    </Frame>
+    </FormSheet>
   );
 }

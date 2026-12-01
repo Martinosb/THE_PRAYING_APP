@@ -3,9 +3,11 @@ import { randomUUID } from "expo-crypto";
 import { router, useLocalSearchParams } from "expo-router";
 import { day, logSession } from "../book";
 import { usePrayer } from "../context";
-import { Frame, useAction } from "../frame";
+import { FormSheet } from "../form-sheet";
+import { useAction } from "../frame";
 import { localDate } from "../prayer-stats";
-import { Button, Field, T, useUI } from "../ui";
+import { SessionDateTime } from "../session-date-time";
+import { Button, Field, T } from "../ui";
 
 export default function Session() {
   const { id } = useLocalSearchParams();
@@ -13,15 +15,14 @@ export default function Session() {
   const request = book?.requests.find((item) => item.id === id);
   if (!request)
     return (
-      <Frame back>
+      <FormSheet title="Log a session">
         <T>{book ? "Request unavailable." : "Opening request…"}</T>
-      </Frame>
+      </FormSheet>
     );
   return <SessionForm key={owner + request.id} request={request} />;
 }
 
 function SessionForm({ request }) {
-  const { s } = useUI();
   const { edit, sync } = usePrayer();
   const { act, error, busy } = useAction();
   const [date, setDate] = useState(() => day());
@@ -68,22 +69,13 @@ function SessionForm({ request }) {
   }
 
   return (
-    <Frame back>
-      <T style={s.title}>Log a session</T>
-      <T>{request.title}</T>
-      <Field
-        label="Date (YYYY-MM-DD)"
-        value={date}
-        onChangeText={setDate}
-        maxLength={10}
-        autoCorrect={false}
-      />
-      <Field
-        label="Time (24-hour, optional)"
-        placeholder="07:30"
-        value={time}
-        onChangeText={setTime}
-        maxLength={5}
+    <FormSheet title="Log a session" busy={busy}>
+      <T numberOfLines={2}>{request.title}</T>
+      <SessionDateTime
+        date={date}
+        time={time}
+        onDateChange={setDate}
+        onTimeChange={setTime}
       />
       <Field
         label="Minutes (optional)"
@@ -103,6 +95,6 @@ function SessionForm({ request }) {
       <Button disabled={busy} onPress={() => act(save)}>
         Save session
       </Button>
-    </Frame>
+    </FormSheet>
   );
 }

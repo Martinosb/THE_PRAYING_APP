@@ -14,7 +14,10 @@ appId: com.connexional.stillhour
 - tapOn: "Mark prayed today"
 - assertVisible: ".*Prayed today"
 - takeScreenshot: detail
+- tapOn: "Request actions"
 - tapOn: "Mark as answered"
+- assertVisible: "Answered.*"
+- tapOn: "Request actions"
 - assertVisible: "Return to active prayers"
 - stopApp
 - launchApp

@@ -1,5 +1,5 @@
 import React from "react";
-import { View } from "react-native";
+import { Platform, View } from "react-native";
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { Provider } from "../context";
@@ -41,7 +41,32 @@ function Navigation() {
               headerShown: false,
               contentStyle: { backgroundColor: c.canvas },
             }}
-          />
+          >
+            <Stack.Screen name="(book)" />
+            {["new", "scripture", "session"].map((name) => (
+              <Stack.Screen
+                key={name}
+                name={name}
+                options={
+                  Platform.OS === "ios"
+                    ? {
+                        presentation: "formSheet",
+                        sheetAllowedDetents: [
+                          name === "scripture" ? 0.65 : 0.85,
+                          1,
+                        ],
+                        sheetGrabberVisible: true,
+                        contentStyle: { backgroundColor: c.surface },
+                      }
+                    : {
+                        presentation: "transparentModal",
+                        animation: "fade_from_bottom",
+                        contentStyle: { backgroundColor: "transparent" },
+                      }
+                }
+              />
+            ))}
+          </Stack>
         </Provider>
       </View>
     </ThemeProvider>
