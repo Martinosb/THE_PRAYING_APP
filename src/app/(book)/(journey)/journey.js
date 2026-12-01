@@ -14,6 +14,7 @@ import { useAppTheme } from "../../../theme";
 import { Screen } from "../../../components/Screen";
 import { Text } from "../../../components/Text";
 import { Icon } from "../../../components/Icon";
+import { CountUp } from "../../../components/CountUp";
 import { SectionHeader } from "../../../components/SectionHeader";
 import { ProgressRing } from "../../../components/ProgressRing";
 import { WeekStrip } from "../../../components/Habit";
@@ -209,16 +210,16 @@ function StreakHero({ insights, onGoal }) {
           />
         </View>
         <View style={{ flex: 1 }}>
-          <Text
-            variant="hero"
-            color="onFeatured"
-            style={{ fontVariant: ["tabular-nums"] }}
+          <View
+            accessible
+            accessibilityLabel={plural(streak.count, "day") + " in a row"}
+            style={{ flexDirection: "row", alignItems: "baseline", gap: 6 }}
           >
-            {streak.count}
+            <CountUp variant="hero" color="onFeatured" value={streak.count} />
             <Text variant="title" color="featuredMuted">
-              {streak.count === 1 ? " day" : " days"}
+              {streak.count === 1 ? "day" : "days"}
             </Text>
-          </Text>
+          </View>
           <Text variant="caption" color="featuredMuted">
             {longest > streak.count
               ? `Longest: ${plural(longest, "day")}`
@@ -300,9 +301,7 @@ function StatTile({ icon, value, label, tone = undefined }) {
       }}
     >
       <Icon name={icon} size={20} color={tone === "gold" ? "gold" : "muted"} />
-      <Text variant="numeral" style={{ fontVariant: ["tabular-nums"] }}>
-        {value}
-      </Text>
+      <CountUp variant="numeral" value={value} />
       <Text variant="caption" color="muted">
         {label}
       </Text>
