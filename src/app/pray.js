@@ -17,6 +17,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { router, useLocalSearchParams } from "expo-router";
 import { randomUUID } from "expo-crypto";
+import { useKeepAwake } from "expo-keep-awake";
 import { usePrayer } from "../context";
 import { usePrefs } from "../prefs";
 import { day, logSession } from "../book";
@@ -129,6 +130,8 @@ function buildList(book, id) {
 
 function FocusShell({ children }) {
   const { colors } = useAppTheme();
+  // The screen stays on while praying, especially with a quiet timer.
+  useKeepAwake("pray");
   return (
     <View style={{ flex: 1, backgroundColor: colors.featured }}>
       <StatusBar style="light" />

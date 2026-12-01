@@ -15,7 +15,6 @@ export const defaultPrefs = {
   name: "",
   weeklyGoal: 5,
   haptics: true,
-  sounds: false,
   breathIntro: true,
   focusMinutes: 0,
   reminders:

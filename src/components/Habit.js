@@ -220,8 +220,13 @@ function DayDot({ item, index, size, onDark }) {
  * @param {object} props
  * @param {{ text: string, reference: string }} props.verse
  * @param {string} [props.overline]
+ * @param {(content: any) => void} [props.onShare]
  */
-export function VerseCard({ verse, overline = "Verse for today" }) {
+export function VerseCard({
+  verse,
+  overline = "Verse for today",
+  onShare = undefined,
+}) {
   const { colors } = useAppTheme();
   return (
     <View
@@ -254,9 +259,16 @@ export function VerseCard({ verse, overline = "Verse for today" }) {
           size={36}
           color="gold"
           onPress={() =>
-            Share.share({
-              message: `“${verse.text}” — ${verse.reference}`,
-            }).catch(() => {})
+            onShare
+              ? onShare({
+                  overline: overline,
+                  title: verse.reference,
+                  body: verse.text,
+                  text: `“${verse.text}” — ${verse.reference}`,
+                })
+              : Share.share({
+                  message: `“${verse.text}” — ${verse.reference}`,
+                }).catch(() => {})
           }
         />
       </View>

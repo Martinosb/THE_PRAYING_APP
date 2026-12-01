@@ -1,0 +1,17 @@
+appId: ${APP_ID}
+---
+# Walk through the welcome screens without adding anything.
+- extendedWaitUntil:
+    visible: "A quiet place to carry your prayers"
+    timeout: 20000
+- tapOn:
+    id: "onboarding-start"
+- tapOn:
+    id: "onboarding-continue"
+- tapOn:
+    id: "onboarding-continue"
+- tapOn:
+    id: "onboarding-continue"
+- tapOn: "Not now"
+- tapOn:
+    id: "onboarding-finish"

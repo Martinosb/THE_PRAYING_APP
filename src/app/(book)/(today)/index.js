@@ -26,6 +26,13 @@ import { TodayCard } from "../../../components/TodayCard";
 import { TodaySkeleton } from "../../../components/Skeleton";
 import { ArchMark } from "../../../components/ArchMark";
 import { PressableScale } from "../../../components/PressableScale";
+import { useShareCard } from "../../../components/ShareCard";
+import {
+  WeekReflection,
+  lastWeekSummary,
+  shouldReflect,
+} from "../../../components/WeekReflection";
+import { weekStart } from "../../../habits/streak";
 
 function openPrayer(id) {
   router.push({ pathname: "/(book)/(today)/prayer", params: { id } });
@@ -38,7 +45,8 @@ export function queueReason(entry, today) {
 
 export default function Today() {
   const { colors } = useAppTheme();
-  const { book, status } = usePrayer();
+  const { book, status, session } = usePrayer();
+  const syncPending = !!session && status.startsWith("Sync pending");
   const { prefs, update } = usePrefs();
   const actions = usePrayerActions();
   const today = useToday();
@@ -47,6 +55,7 @@ export default function Today() {
     /** @type {{ id: string, request: any, origin: any } | null} */ (null),
   );
   const [burst, setBurst] = useState(0);
+  const card = useShareCard();
   const [confettiOrigin, setConfettiOrigin] = useState(null);
 
   const queue = book && selectPrayerQueue(book, today);
@@ -128,23 +137,43 @@ export default function Today() {
         ) : undefined
       }
       headerRight={
-        <HeaderButton
-          icon="add"
-          label="New request"
-          onPress={() => router.push("/new")}
-          testID="today-new"
-        />
+        <>
+          {syncPending && (
+            <HeaderButton
+              icon="cloudOff"
+              label="Changes waiting to sync. Opens settings."
+              color="subtle"
+              onPress={() => router.navigate("/settings")}
+            />
+          )}
+          <HeaderButton
+            icon="add"
+            label="New request"
+            onPress={() => router.push("/new")}
+            testID="today-new"
+          />
+        </>
       }
       overlay={
-        burst > 0 && (
-          <PrayerConfetti
-            key={burst}
-            origin={origin ?? undefined}
-            medallion={!celebration}
-          />
-        )
+        <>
+          {card.element}
+          {burst > 0 && (
+            <PrayerConfetti
+              key={burst}
+              origin={origin ?? undefined}
+              medallion={!celebration}
+            />
+          )}
+        </>
       }
     >
+      {book && shouldReflect(book, today, prefs.reflectionSeenWeek) && (
+        <WeekReflection
+          summary={lastWeekSummary(book, today)}
+          goal={prefs.weeklyGoal}
+          onClose={() => update({ reflectionSeenWeek: weekStart(today) })}
+        />
+      )}
       {!book ? (
         status ? (
           <Text color="muted">{status}</Text>
@@ -277,7 +306,7 @@ export default function Today() {
           entering={FadeInDown.duration(360).delay(120)}
           layout={sectionLayout}
         >
-          <VerseCard verse={verseOfDay(today)} />
+          <VerseCard verse={verseOfDay(today)} onShare={card.share} />
         </Animated.View>
       )}
     </Screen>
