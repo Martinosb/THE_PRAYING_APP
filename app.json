@@ -32,7 +32,8 @@
       "expo-sqlite",
       "expo-font",
       "expo-web-browser",
-      "expo-system-ui"
+      "expo-system-ui",
+      "expo-splash-screen"
     ],
     "extra": {
       "router": {

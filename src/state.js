@@ -76,6 +76,7 @@ export function useBook(owner) {
             imported,
             categoryIds,
             prayerQueue: local.prayerQueue,
+            testimonies: local.testimonies,
           };
           for (const operation of tail) {
             const patch = remapOperation(operation, categoryIds);
