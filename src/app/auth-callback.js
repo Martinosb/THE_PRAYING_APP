@@ -1,11 +1,15 @@
 import React, { useEffect, useState } from "react";
+import { ActivityIndicator, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { completePortalSignIn } from "../account";
-import { Frame } from "../frame";
-import { Button, T, useUI } from "../ui";
+import { space } from "../design/tokens";
+import { useAppTheme } from "../theme";
+import { Screen } from "../components/Screen";
+import { Text } from "../components/Text";
+import { Button } from "../components/Button";
 
 export default function AuthCallback() {
-  const { c, s } = useUI();
+  const { colors } = useAppTheme();
   const { code, error, error_description } = useLocalSearchParams();
   const [exchangeError, setExchangeError] = useState("");
   const message = error
@@ -29,19 +33,21 @@ export default function AuthCallback() {
     };
   }, [code, error]);
   return (
-    <Frame>
-      <T style={s.title}>Prayer account</T>
-      <T
-        accessibilityRole={message ? "alert" : undefined}
-        style={message ? { color: c.error } : undefined}
-      >
-        {message || "Finishing sign-in…"}
-      </T>
-      {!!message && (
-        <Button onPress={() => router.replace("/settings")}>
-          Back to settings
-        </Button>
-      )}
-    </Frame>
+    <Screen title="Signing in">
+      <View style={{ gap: space.lg, alignItems: "flex-start" }}>
+        {!message && <ActivityIndicator color={colors.accent} />}
+        <Text
+          color={message ? "error" : "muted"}
+          accessibilityRole={message ? "alert" : undefined}
+        >
+          {message || "Finishing sign-in…"}
+        </Text>
+        {!!message && (
+          <Button onPress={() => router.replace("/settings")}>
+            Back to settings
+          </Button>
+        )}
+      </View>
+    </Screen>
   );
 }

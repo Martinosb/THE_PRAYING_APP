@@ -41,14 +41,3 @@ export function selectPrayerQueue(book, today) {
     hasSkipped: remaining.length > eligible.length,
   };
 }
-
-export function prayerQueueReason({ pinned, lastPrayed }) {
-  const history = lastPrayed
-    ? "Last prayed " +
-      new Date(lastPrayed + "T12:00:00").toLocaleDateString(undefined, {
-        month: "short",
-        day: "numeric",
-      })
-    : "No prayers logged yet";
-  return pinned ? "Pinned · " + history : history;
-}

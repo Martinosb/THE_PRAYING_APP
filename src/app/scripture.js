@@ -1,11 +1,18 @@
 import React, { useState } from "react";
+import { View } from "react-native";
 import { randomUUID } from "expo-crypto";
-import { router, useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import { apply, groups } from "../book";
 import { usePrayer } from "../context";
-import { FormSheet } from "../form-sheet";
-import { useAction } from "../frame";
-import { Button, Field, T } from "../ui";
+import { FormLabel, FormSheet, closeSheet } from "../form-sheet";
+import { verses } from "../habits/verses";
+import { haptic } from "../motion/haptics";
+import { radius, space } from "../design/tokens";
+import { useAppTheme } from "../theme";
+import { Text } from "../components/Text";
+import { Field } from "../components/Field";
+import { PressableScale } from "../components/PressableScale";
+import { useToast } from "../components/Toast";
 
 export default function Scripture() {
   const { id } = useLocalSearchParams();
@@ -13,60 +20,128 @@ export default function Scripture() {
   const request = book?.requests.find((item) => item.id === id);
   if (!request)
     return (
-      <FormSheet title="Add scripture or quote" compact>
-        <T>{book ? "Request unavailable." : "Opening request…"}</T>
+      <FormSheet title="Add scripture" compact>
+        <Text color="muted">
+          {book ? "This request is no longer available." : "Opening…"}
+        </Text>
       </FormSheet>
     );
   return <ScriptureForm key={owner + request.id} request={request} />;
 }
 
 function ScriptureForm({ request }) {
+  const { colors } = useAppTheme();
   const { edit, sync } = usePrayer();
-  const { act, error, busy } = useAction();
+  const toast = useToast();
   const [content, setContent] = useState("");
   const [reference, setReference] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  // Three promises to start from, different for each request.
+  const seed = [...request.id].reduce(
+    (sum, character) => sum + character.charCodeAt(0),
+    0,
+  );
+  const ideas = [0, 13, 27].map(
+    (offset) => verses[(seed + offset) % verses.length],
+  );
 
   async function save() {
     const text = content.trim();
-    if (!text) throw Error("Enter a scripture or quote.");
-    await edit((current) => {
-      if (!current.requests.some((item) => item.id === request.id))
-        throw Error("This request is unavailable.");
-      return apply(current, groups.indexOf("scriptures"), {
-        id: randomUUID(),
-        request_id: request.id,
-        content: text,
-        reference: reference.trim() || null,
-        source: "manual",
-        position: 0,
-        created_at: new Date().toISOString(),
+    if (!text) {
+      setError("Write the verse or quote you want to keep.");
+      haptic.error();
+      return;
+    }
+    setBusy(true);
+    try {
+      await edit((current) => {
+        if (!current.requests.some((item) => item.id === request.id))
+          throw Error("This request is no longer available.");
+        return apply(current, groups.indexOf("scriptures"), {
+          id: randomUUID(),
+          request_id: request.id,
+          content: text,
+          reference: reference.trim() || null,
+          source: "manual",
+          position: 0,
+          created_at: new Date().toISOString(),
+        });
       });
-    });
-    sync();
-    if (router.canGoBack()) router.back();
-    else router.replace({ pathname: "/prayer", params: { id: request.id } });
+      haptic.success();
+      sync();
+      closeSheet();
+      toast.show({ message: "Scripture added", icon: "quote" });
+    } catch (e) {
+      setError(e.message || String(e));
+      setBusy(false);
+    }
   }
 
   return (
-    <FormSheet title="Add scripture or quote" busy={busy} compact>
+    <FormSheet
+      title="Add scripture"
+      onSave={save}
+      saveDisabled={!content.trim()}
+      busy={busy}
+    >
       <Field
-        label="Scripture or quote"
+        large
         multiline
+        autoFocus
+        placeholder="A verse or a quote to hold on to"
+        accessibilityLabel="Scripture or quote"
         value={content}
-        onChangeText={setContent}
+        onChangeText={(value) => {
+          setContent(value);
+          if (error) setError("");
+        }}
         maxLength={1000}
+        error={error}
       />
       <Field
-        label="Reference (optional)"
+        label="Reference"
         placeholder="e.g. Psalm 23:1"
         value={reference}
         onChangeText={setReference}
         maxLength={100}
       />
-      {error}
-      <Button disabled={busy} onPress={() => act(save)}>
-        Save scripture or quote
-      </Button>
+      {!content && (
+        <View style={{ gap: space.sm }}>
+          <FormLabel>Or start with one of these</FormLabel>
+          {ideas.map((verse) => (
+            <PressableScale
+              key={verse.reference}
+              haptic="select"
+              scaleTo={0.98}
+              accessibilityLabel={`Use ${verse.reference}`}
+              onPress={() => {
+                setContent(verse.text);
+                setReference(verse.reference);
+              }}
+              style={({ pressed }) => ({
+                padding: space.lg,
+                gap: 4,
+                borderRadius: radius.md,
+                backgroundColor: pressed ? colors.pressed : colors.canvas,
+                borderLeftWidth: 2,
+                borderLeftColor: colors.goldBright,
+              })}
+            >
+              <Text
+                variant="scripture"
+                style={{ fontSize: 16, lineHeight: 23 }}
+                numberOfLines={3}
+              >
+                {verse.text}
+              </Text>
+              <Text variant="caption" color="muted">
+                {verse.reference}
+              </Text>
+            </PressableScale>
+          ))}
+        </View>
+      )}
     </FormSheet>
   );
 }
