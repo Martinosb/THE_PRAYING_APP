@@ -8,7 +8,7 @@ import {
 import { AppState } from "react-native";
 import { client } from "./account";
 import storage from "./storage";
-import { empty, synchronize, apply } from "./book";
+import { empty, synchronize, apply, groups, remapOperation } from "./book";
 let queue = Promise.resolve();
 /** @template T @param {() => Promise<T>} work @returns {Promise<T>} */
 function run(work) {
@@ -51,28 +51,41 @@ export function useBook(owner) {
       let more;
       do {
         const snapshot = await run(read);
-        const remote = await synchronize(snapshot, client, owner);
+        const remote = await synchronize(snapshot, client, owner, (from, to) =>
+          run(async () => {
+            const local = await read();
+            await write({
+              ...local,
+              categoryIds: { ...local.categoryIds, [from]: to },
+            });
+          }),
+        );
         more = await run(async () => {
           if (current.current !== key) return false;
           const local = await read();
           const tail = local.pending.slice(snapshot.pending.length);
-          let next = { ...remote, imported: local.imported || {} };
-          for (const { index, row } of tail) {
-            let patch = row;
+          const categoryIds = local.categoryIds || {};
+          const imported = Object.fromEntries(
+            Object.entries(local.imported || {}).map(([source, id]) => [
+              source,
+              categoryIds[id] || id,
+            ]),
+          );
+          let next = {
+            ...remote,
+            imported,
+            categoryIds,
+            prayerQueue: local.prayerQueue,
+          };
+          for (const operation of tail) {
+            const patch = remapOperation(operation, categoryIds);
+            if (!patch) continue;
             if (
-              index === 1 &&
-              row.category_id &&
-              !next.categories.some((c) => c.id === row.category_id)
-            ) {
-              const original = local.categories.find(
-                (c) => c.id === row.category_id,
-              );
-              const merged = next.categories.find(
-                (c) => c.name.toLowerCase() === original?.name.toLowerCase(),
-              );
-              if (merged) patch = { ...row, category_id: merged.id };
-            }
-            next = apply(next, index, patch);
+              patch.kind === "update" &&
+              !next[groups[patch.index]].some((row) => row.id === patch.row.id)
+            )
+              continue;
+            next = apply(next, patch.index, patch.row, patch.kind);
           }
           await write(next);
           return tail.length > 0;

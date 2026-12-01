@@ -1,0 +1,7 @@
+appId: ${APP_ID}
+---
+- tapOn: "Prayer request"
+- inputText: ${TITLE}
+- hideKeyboard
+- tapOn: "Save request"
+- assertVisible: ${TITLE}

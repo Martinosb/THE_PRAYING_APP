@@ -5,8 +5,9 @@ import {
   isLiquidGlassAvailable,
   isGlassEffectAPIAvailable,
 } from "expo-glass-effect";
-import { T, c } from "./ui";
+import { T, useUI } from "./ui";
 export function BackControl({ onPress }) {
+  const { c, scheme } = useUI();
   const [reduce, setReduce] = useState(true);
   useEffect(() => {
     let mounted = true;
@@ -31,15 +32,17 @@ export function BackControl({ onPress }) {
       onPress={onPress}
       style={{ minHeight: 48, justifyContent: "center", paddingHorizontal: 18 }}
     >
-      <T style={{ color: c.ink, fontWeight: "600" }}>‹ Back</T>
+      <T style={{ color: c.text, fontWeight: "600" }}>‹ Back</T>
     </Pressable>
   );
   if (reduce || !isLiquidGlassAvailable() || !isGlassEffectAPIAvailable())
-    return <View style={[shape, { backgroundColor: c.pale }]}>{action}</View>;
+    return (
+      <View style={[shape, { backgroundColor: c.selection }]}>{action}</View>
+    );
   return (
     <GlassView
       glassEffectStyle="regular"
-      colorScheme="light"
+      colorScheme={scheme}
       isInteractive
       style={shape}
     >

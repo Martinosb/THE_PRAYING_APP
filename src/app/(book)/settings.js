@@ -1,14 +1,19 @@
 import React, { useEffect, useState } from "react";
 import { randomUUID } from "expo-crypto";
-import { importGuest, empty } from "../../book";
+import { importGuest, empty, groups } from "../../book";
 import { View } from "react-native";
 import { usePrayer } from "../../context";
 import { client } from "../../account";
+import { canUseGoogleSignIn, signInWithGoogle } from "../../portal-sign-in";
 import storage from "../../storage";
 import { reminder } from "../../reminders";
 import { Frame, useAction } from "../../frame";
-import { T, s, Field, Button } from "../../ui";
+import { T, Field, Button, useUI } from "../../ui";
+import { appearanceOptions } from "../../theme";
+const appearanceLabels = { system: "System", light: "Light", dark: "Dark" };
 export default function Settings() {
+  const { s, preference, selectAppearance } = useUI();
+  const appearance = useAction();
   const { session, status, sync, edit, book } = usePrayer(),
     { act, error, busy } = useAction();
   const [email, setEmail] = useState(""),
@@ -24,6 +29,13 @@ export default function Settings() {
     });
   }, []);
   const [guest, setGuest] = useState(null);
+  const canImportGuest = Boolean(
+    book &&
+      guest &&
+      groups.some((group) =>
+        guest[group]?.some((row) => !book.imported?.[row.id]),
+      ),
+  );
   useEffect(() => {
     if (session)
       storage
@@ -52,6 +64,28 @@ export default function Settings() {
   return (
     <Frame tab="Settings">
       <T style={s.title}>Settings</T>
+      <T style={s.heading} accessibilityRole="header">
+        Appearance
+      </T>
+      <View
+        accessibilityRole="radiogroup"
+        accessibilityLabel="Appearance"
+        style={s.wrap}
+      >
+        {appearanceOptions.map((option) => (
+          <Button
+            key={option}
+            radio
+            quiet
+            selected={preference === option}
+            onPress={() => appearance.act(() => selectAppearance(option))}
+          >
+            {appearanceLabels[option]}
+          </Button>
+        ))}
+      </View>
+      {appearance.error}
+      <View style={s.rule} />
       <T style={s.heading}>Daily reminder</T>
       <T>
         {saved
@@ -85,7 +119,7 @@ export default function Settings() {
         <>
           <T>{session.user.email}</T>
           <T>{status}</T>
-          {guest?.requests.some((r) => !book?.imported?.[r.id]) && (
+          {canImportGuest && (
             <Button quiet disabled={busy} onPress={() => act(copyGuest)}>
               Copy guest prayers to this account
             </Button>
@@ -112,6 +146,16 @@ export default function Settings() {
             Sign in with your prayer portal account to sync your requests. Your
             guest book stays on this device, available when you sign out.
           </T>
+          {canUseGoogleSignIn ? (
+            <Button disabled={busy} onPress={() => act(signInWithGoogle)}>
+              Continue with Google
+            </Button>
+          ) : (
+            <T>
+              Google sign-in is available in an installed build or on secure
+              web.
+            </T>
+          )}
           <Field
             label="Email"
             autoCapitalize="none"
@@ -128,7 +172,7 @@ export default function Settings() {
             onChangeText={setPassword}
           />
           <Button disabled={busy} onPress={() => act(login)}>
-            Sign in
+            Sign in with email
           </Button>
         </>
       )}

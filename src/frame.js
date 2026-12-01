@@ -9,8 +9,9 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { BackControl } from "./back-control";
-import { T, c, s } from "./ui";
+import { T, useUI } from "./ui";
 export function Frame({ children, tab = undefined, back = false }) {
+  const { c, s } = useUI();
   return (
     <SafeAreaView style={s.body}>
       <KeyboardAvoidingView
@@ -35,9 +36,9 @@ export function Frame({ children, tab = undefined, back = false }) {
             style={{
               flexDirection: "row",
               borderTopWidth: 1,
-              borderColor: c.line,
+              borderColor: c.divider,
               paddingVertical: 6,
-              backgroundColor: c.paper,
+              backgroundColor: c.surface,
             }}
           >
             {["Today", "Requests", "Settings"].map((name, i) => (
@@ -59,14 +60,14 @@ export function Frame({ children, tab = undefined, back = false }) {
                   style={{
                     paddingVertical: 6,
                     paddingHorizontal: 14,
-                    backgroundColor: name === tab ? c.pale : "transparent",
+                    backgroundColor: name === tab ? c.selection : "transparent",
                     borderRadius: 20,
                   }}
                 >
                   <T
                     style={{
                       fontWeight: name === tab ? "700" : "500",
-                      color: c.ink,
+                      color: name === tab ? c.accent : c.muted,
                     }}
                   >
                     {name}
@@ -81,6 +82,7 @@ export function Frame({ children, tab = undefined, back = false }) {
   );
 }
 export function useAction() {
+  const { c } = useUI();
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
   const lock = React.useRef(false);
@@ -102,7 +104,7 @@ export function useAction() {
     act,
     busy,
     error: error ? (
-      <T accessibilityRole="alert" style={{ color: "#893B2C" }}>
+      <T accessibilityRole="alert" style={{ color: c.error }}>
         {error}
       </T>
     ) : null,

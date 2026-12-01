@@ -1,10 +1,25 @@
 import React from "react";
 import { NativeTabs } from "expo-router/native-tabs";
-import { c } from "./ui";
+import { useUI } from "./ui";
 
 export default function BookNavigation() {
+  const { c, scheme } = useUI();
   return (
-    <NativeTabs tintColor={c.ink}>
+    <NativeTabs
+      tintColor={c.accent}
+      iconColor={{ default: c.muted, selected: c.accent }}
+      labelStyle={{
+        default: { color: c.muted },
+        selected: { color: c.accent },
+      }}
+      backgroundColor={c.surface}
+      blurEffect={
+        scheme === "dark"
+          ? "systemChromeMaterialDark"
+          : "systemChromeMaterialLight"
+      }
+      disableTransparentOnScrollEdge
+    >
       <NativeTabs.Trigger name="index">
         <NativeTabs.Trigger.Icon
           sf={{ default: "sun.horizon", selected: "sun.horizon.fill" }}

@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import {
   Text,
   View,
@@ -7,46 +7,63 @@ import {
   Platform,
   StyleSheet,
 } from "react-native";
-export const c = {
-  paper: "#F8F5EB",
-  ink: "#193C33",
-  sub: "#53675B",
-  line: "#DADBCD",
-  gold: "#F1CC88",
-  pale: "#E7EBDD",
-  white: "#FFFDF6",
-};
+import { palettes, useAppTheme } from "./theme";
+
 export const serif = Platform.select({
   ios: "Georgia",
   android: "serif",
   default: "Georgia",
 });
-export const s = StyleSheet.create({
-  body: { flex: 1, backgroundColor: c.paper },
-  page: {
-    padding: 22,
-    paddingBottom: 40,
-    gap: 18,
-    width: "100%",
-    maxWidth: 650,
-    alignSelf: "center",
-  },
-  title: { fontFamily: serif, fontSize: 42, lineHeight: 51, color: c.ink },
-  heading: { fontFamily: serif, fontSize: 26, lineHeight: 34, color: c.ink },
-  copy: { fontSize: 16, lineHeight: 24, color: c.sub },
-  kicker: { fontSize: 12, fontWeight: "700", letterSpacing: 1.4, color: c.sub },
-  row: { flexDirection: "row", alignItems: "center", gap: 10 },
-  wrap: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
-  card: { backgroundColor: c.ink, borderRadius: 20, padding: 22, gap: 16 },
-  rule: { height: 1, backgroundColor: c.line },
-});
+
+const createStyles = (c) =>
+  StyleSheet.create({
+    body: { flex: 1, backgroundColor: c.canvas },
+    page: {
+      padding: 22,
+      paddingBottom: 40,
+      gap: 18,
+      width: "100%",
+      maxWidth: 650,
+      alignSelf: "center",
+    },
+    title: { fontFamily: serif, fontSize: 42, lineHeight: 51, color: c.text },
+    heading: { fontFamily: serif, fontSize: 26, lineHeight: 34, color: c.text },
+    copy: { fontSize: 16, lineHeight: 24, color: c.muted },
+    kicker: {
+      fontSize: 12,
+      fontWeight: "700",
+      letterSpacing: 1.4,
+      color: c.muted,
+    },
+    row: { flexDirection: "row", alignItems: "center", gap: 10 },
+    wrap: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
+    card: {
+      backgroundColor: c.featured,
+      borderRadius: 20,
+      padding: 22,
+      gap: 16,
+    },
+    rule: { height: 1, backgroundColor: c.divider },
+  });
+const styles = {
+  light: createStyles(palettes.light),
+  dark: createStyles(palettes.dark),
+};
+
+export function useUI() {
+  const theme = useAppTheme();
+  return { ...theme, c: theme.colors, s: styles[theme.scheme] };
+}
+
 export function T({ children, style = undefined, ...props }) {
+  const { s } = useUI();
   return (
     <Text {...props} style={[s.copy, style]}>
       {children}
     </Text>
   );
 }
+
 export function Button({
   children,
   onPress,
@@ -54,12 +71,20 @@ export function Button({
   selected = false,
   disabled = false,
   label = undefined,
+  radio = false,
+  featured = false,
 }) {
+  const { c } = useUI();
+  const action = featured ? c.featuredAction : c.accent;
+  const actionText = featured ? c.featuredActionText : c.onAccent;
   return (
     <Pressable
-      accessibilityRole="button"
+      accessibilityRole={radio ? "radio" : "button"}
       accessibilityLabel={label}
-      accessibilityState={{ disabled, selected }}
+      aria-checked={radio ? selected : undefined}
+      accessibilityState={
+        radio ? { disabled, checked: selected } : { disabled, selected }
+      }
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => ({
@@ -67,32 +92,49 @@ export function Button({
         justifyContent: "center",
         alignItems: "center",
         borderWidth: 1,
-        borderColor: quiet && !selected ? c.line : c.ink,
+        borderColor: quiet && !selected ? c.outline : action,
         borderRadius: 12,
         paddingHorizontal: 15,
         paddingVertical: 10,
-        backgroundColor: quiet ? (selected ? c.pale : c.white) : c.ink,
-        opacity: disabled ? 0.55 : pressed ? 0.75 : 1,
+        backgroundColor: quiet
+          ? selected || pressed
+            ? c.selection
+            : c.surface
+          : action,
+        opacity: disabled ? 0.55 : pressed && !quiet ? 0.84 : 1,
       })}
     >
-      <T style={{ fontWeight: "600", color: quiet ? c.ink : c.white }}>
+      <T
+        style={{
+          fontWeight: "600",
+          color: quiet ? (selected ? c.accent : c.text) : actionText,
+        }}
+      >
         {children}
       </T>
     </Pressable>
   );
 }
+
 export function Field({ label, ...props }) {
+  const { c, scheme } = useUI();
+  const [focused, setFocused] = useState(false);
   return (
     <View style={{ gap: 6 }}>
-      <T style={{ fontWeight: "600", color: c.ink }}>{label}</T>
+      <T style={{ fontWeight: "600", color: c.text }}>{label}</T>
       <TextInput
         accessibilityLabel={label}
-        placeholderTextColor={c.sub}
+        placeholderTextColor={c.muted}
+        selectionColor={c.textSelection}
+        cursorColor={c.accent}
+        keyboardAppearance={scheme}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         {...props}
         style={{
-          backgroundColor: c.white,
-          color: c.ink,
-          borderColor: "#839184",
+          backgroundColor: c.surface,
+          color: c.text,
+          borderColor: focused ? c.accent : c.outline,
           borderWidth: 1,
           borderRadius: 10,
           padding: 13,

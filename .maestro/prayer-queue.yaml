@@ -1,0 +1,61 @@
+appId: ${APP_ID}
+---
+- runFlow:
+    when:
+      true: ${APP_ID != 'host.exp.exponent'}
+    commands:
+      - launchApp
+- runFlow:
+    when:
+      true: ${APP_ID == 'host.exp.exponent'}
+    commands:
+      - tapOn:
+          text: "Continue"
+          optional: true
+      - tapOn:
+          text: "Close"
+          optional: true
+- extendedWaitUntil:
+    visible: "Add your first request"
+    timeout: 20000
+- tapOn: "Add your first request"
+- runFlow:
+    file: helpers/add-request.yaml
+    env:
+      TITLE: "Peace at home"
+- tapOn: "Back"
+- assertVisible: "Peace at home"
+- tapOn: "Requests"
+- tapOn: ".*New request"
+- runFlow:
+    file: helpers/add-request.yaml
+    env:
+      TITLE: "Exam preparation"
+- tapOn: "Pin to Today"
+- assertVisible: "Unpin from Today"
+- tapOn: "Back"
+- tapOn: "Today"
+- assertVisible: "Pinned.*"
+- assertVisible: "Exam preparation"
+- takeScreenshot: queue-pinned
+- tapOn: "Skip for today"
+- assertNotVisible: "Exam preparation"
+- assertVisible: "Peace at home"
+- tapOn: "Prayed"
+- assertVisible: "All remaining prayers skipped"
+- takeScreenshot: queue-skipped
+- tapOn: "Show skipped prayers"
+- assertVisible: "Exam preparation"
+- tapOn: "Prayed"
+- assertVisible: "You’ve prayed for every active request today"
+- stopApp
+- launchApp
+- runFlow:
+    when:
+      true: ${APP_ID == 'host.exp.exponent'}
+    commands:
+      - tapOn: "The Praying App"
+- extendedWaitUntil:
+    visible: "You’ve prayed for every active request today"
+    timeout: 20000
+- takeScreenshot: queue-persisted

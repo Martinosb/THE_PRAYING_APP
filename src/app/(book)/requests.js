@@ -1,26 +1,53 @@
 import React, { useState } from "react";
 import { View, Pressable, ScrollView } from "react-native";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { Frame } from "../../frame";
 import { usePrayer } from "../../context";
-import { T, c, s, Button } from "../../ui";
+import { T, Button, useUI } from "../../ui";
+import { categoryColor } from "../../categories";
+import { formatPrayerDate, requestStats } from "../../prayer-stats";
+const statuses = ["active", "answered", "archived", "all"];
+const statusLabel = (value) =>
+  value === "all" ? "All statuses" : value[0].toUpperCase() + value.slice(1);
 export default function Requests() {
-  const { book } = usePrayer(),
-    [filter, setFilter] = useState("active");
-  const [categoryId, setCategoryId] = useState(null);
+  const { c, s } = useUI();
+  const { book } = usePrayer();
+  const { category: categoryParam, status } = useLocalSearchParams();
+  const categoryId = typeof categoryParam === "string" ? categoryParam : "";
+  const filter =
+    typeof status === "string" && statuses.includes(status) ? status : "active";
   const [choosingStatus, setChoosingStatus] = useState(false);
-  const category = book?.categories.find((item) => item.id === categoryId);
+  const category = book?.categories.find(
+    (item) =>
+      item.id === categoryId || item.id === book.categoryIds?.[categoryId],
+  );
+  const stats = requestStats(book?.logs ?? []);
   const rows =
     book?.requests
       .filter(
         (r) =>
-          r.status === filter && (!category || r.category_id === category.id),
+          (filter === "all" || r.status === filter) &&
+          (!category || r.category_id === category.id),
       )
       .sort((a, b) => b.created_at.localeCompare(a.created_at)) || [];
   return (
     <Frame tab="Requests">
       <T style={s.title}>Requests</T>
-      <Button onPress={() => router.push("/new")}>＋ New request</Button>
+      <View style={s.wrap}>
+        <Button
+          onPress={() =>
+            router.push({
+              pathname: "/new",
+              params: category ? { category: category.id } : {},
+            })
+          }
+        >
+          ＋ New request
+        </Button>
+        <Button quiet onPress={() => router.push("/categories")}>
+          Manage categories
+        </Button>
+      </View>
       {!!book?.categories.length && (
         <View style={{ gap: 8 }}>
           <T style={s.kicker}>CATEGORIES</T>
@@ -37,7 +64,7 @@ export default function Requests() {
                   label={item.id ? `Category, ${item.name}` : "All categories"}
                   quiet={!selected}
                   selected={selected}
-                  onPress={() => setCategoryId(item.id)}
+                  onPress={() => router.setParams({ category: item.id ?? "" })}
                 >
                   {item.name}
                 </Button>
@@ -47,7 +74,11 @@ export default function Requests() {
         </View>
       )}
       <View
-        style={{ borderBottomWidth: 1, borderColor: c.line, paddingBottom: 4 }}
+        style={{
+          borderBottomWidth: 1,
+          borderColor: c.divider,
+          paddingBottom: 4,
+        }}
       >
         <View
           style={[s.row, { justifyContent: "space-between", flexWrap: "wrap" }]}
@@ -67,24 +98,23 @@ export default function Requests() {
             }}
           >
             <T>
-              Status · {filter[0].toUpperCase() + filter.slice(1)}{" "}
-              {choosingStatus ? "▴" : "▾"}
+              Status · {statusLabel(filter)} {choosingStatus ? "▴" : "▾"}
             </T>
           </Pressable>
         </View>
         {choosingStatus && (
           <View style={s.wrap}>
-            {["active", "answered", "archived"].map((value) => (
+            {statuses.map((value) => (
               <Button
                 key={value}
                 quiet
                 selected={value === filter}
                 onPress={() => {
-                  setFilter(value);
+                  router.setParams({ status: value });
                   setChoosingStatus(false);
                 }}
               >
-                {value[0].toUpperCase() + value.slice(1)}
+                {statusLabel(value)}
               </Button>
             ))}
           </View>
@@ -96,28 +126,48 @@ export default function Requests() {
           items.length > 0 && (
             <View key={cat.id} style={{ gap: 2 }}>
               {!category && <T style={s.kicker}>{cat.name.toUpperCase()}</T>}
-              {items.map((row) => (
-                <Pressable
-                  accessibilityRole="button"
-                  key={row.id}
-                  onPress={() =>
-                    router.push({ pathname: "/prayer", params: { id: row.id } })
-                  }
-                  style={{
-                    borderBottomWidth: 1,
-                    borderColor: c.line,
-                    paddingVertical: 14,
-                  }}
-                >
-                  <View style={[s.row, { justifyContent: "space-between" }]}>
-                    <T style={[s.heading, { flex: 1 }]}>{row.title}</T>
-                    <T accessible={false} style={{ fontSize: 22 }}>
-                      ›
+              {items.map((row) => {
+                const history = stats.get(row.id);
+                return (
+                  <Pressable
+                    accessibilityRole="button"
+                    key={row.id}
+                    onPress={() =>
+                      router.push({
+                        pathname: "/prayer",
+                        params: { id: row.id },
+                      })
+                    }
+                    style={{
+                      borderBottomWidth: 1,
+                      borderColor: c.divider,
+                      paddingVertical: 14,
+                    }}
+                  >
+                    <View style={[s.row, { justifyContent: "space-between" }]}>
+                      <View
+                        style={{
+                          width: 8,
+                          height: 8,
+                          borderRadius: 4,
+                          backgroundColor: categoryColor(cat.color),
+                        }}
+                      />
+                      <T style={[s.heading, { flex: 1 }]}>{row.title}</T>
+                      <T accessible={false} style={{ fontSize: 22 }}>
+                        ›
+                      </T>
+                    </View>
+                    {!!row.details && <T numberOfLines={1}>{row.details}</T>}
+                    <T style={{ fontSize: 14 }}>
+                      {filter === "all" ? statusLabel(row.status) + " · " : ""}
+                      {history
+                        ? `${history.count} logged · Last prayed ${formatPrayerDate(history.last)}`
+                        : "Never prayed"}
                     </T>
-                  </View>
-                  {!!row.details && <T numberOfLines={1}>{row.details}</T>}
-                </Pressable>
-              ))}
+                  </Pressable>
+                );
+              })}
             </View>
           )
         );
@@ -125,7 +175,7 @@ export default function Requests() {
       {book && !rows.length && (
         <T>
           {category
-            ? `No ${filter} requests in ${category.name}.`
+            ? `No ${filter === "all" ? "" : filter + " "}requests in ${category.name}.`
             : filter === "answered"
               ? "Prayers you mark answered will appear here."
               : filter === "archived"

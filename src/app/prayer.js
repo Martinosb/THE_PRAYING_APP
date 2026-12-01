@@ -1,12 +1,14 @@
 import React from "react";
 import { View, Pressable } from "react-native";
-import { useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { randomUUID } from "expo-crypto";
 import { usePrayer } from "../context";
-import { apply, day } from "../book";
+import { apply, day, recordPrayer } from "../book";
 import { Frame, useAction } from "../frame";
-import { T, c, s, Button } from "../ui";
+import { T, Button, useUI } from "../ui";
+import { formatPrayerDate } from "../prayer-stats";
 export default function Prayer() {
+  const { c, s } = useUI();
   const { id } = useLocalSearchParams(),
     { book, edit, sync } = usePrayer(),
     { act, error, busy } = useAction();
@@ -19,32 +21,54 @@ export default function Prayer() {
     );
   const logs = book.logs
     .filter((l) => l.request_id === id)
-    .sort((a, b) => b.prayed_on.localeCompare(a.prayed_on));
+    .sort(
+      (a, b) =>
+        b.prayed_on.localeCompare(a.prayed_on) ||
+        b.created_at.localeCompare(a.created_at),
+    );
   const prayed = logs.some((l) => l.prayed_on === day());
+  const pinned = book.prayerQueue?.pinned?.includes(id);
+  const scriptures = (book.scriptures ?? [])
+    .filter((item) => item.request_id === id)
+    .sort(
+      (a, b) =>
+        a.position - b.position || a.created_at.localeCompare(b.created_at),
+    );
   function mark() {
     return act(async () => {
-      await edit((old) => {
-        if (old.logs.some((l) => l.request_id === id && l.prayed_on === day()))
-          return old;
-        return apply(old, 2, {
-          id: randomUUID(),
-          request_id: id,
-          prayed_on: day(),
-          created_at: new Date().toISOString(),
-        });
-      });
+      const now = new Date();
+      await edit((old) => recordPrayer(old, id, now, randomUUID));
       sync();
     });
   }
+  function togglePin() {
+    return act(() =>
+      edit((old) => {
+        const preferences = old.prayerQueue;
+        const pins = preferences?.pinned || [];
+        return {
+          ...old,
+          prayerQueue: {
+            ...preferences,
+            pinned: pins.includes(id)
+              ? pins.filter((pin) => pin !== id)
+              : [...pins, id],
+          },
+        };
+      }),
+    );
+  }
   function status(value) {
     return act(async () => {
-      await edit((old) =>
-        apply(old, 1, {
+      await edit((old) => {
+        if (!old.requests.some((item) => item.id === id))
+          throw Error("This request is unavailable.");
+        return apply(old, 1, {
           id,
           status: value,
           answered_at: value === "answered" ? new Date().toISOString() : null,
-        }),
-      );
+        });
+      });
       sync();
     });
   }
@@ -58,6 +82,20 @@ export default function Prayer() {
       </T>
       <T style={s.title}>{r.title}</T>
       {!!r.details && <T>{r.details}</T>}
+      <View style={s.wrap}>
+        <Button
+          quiet
+          onPress={() => router.push({ pathname: "/new", params: { id } })}
+        >
+          Edit request
+        </Button>
+        <Button
+          quiet
+          onPress={() => router.push({ pathname: "/session", params: { id } })}
+        >
+          Log a session
+        </Button>
+      </View>
       {r.answered_at && (
         <T>Answered {new Date(r.answered_at).toLocaleDateString()}</T>
       )}
@@ -67,12 +105,12 @@ export default function Prayer() {
             style={{
               alignSelf: "flex-start",
               borderRadius: 16,
-              backgroundColor: c.pale,
+              backgroundColor: c.selection,
               paddingHorizontal: 14,
               paddingVertical: 6,
             }}
           >
-            <T style={{ color: c.ink }}>✓ Prayed today</T>
+            <T style={{ color: c.text }}>✓ Prayed today</T>
           </View>
         ) : (
           <Button disabled={busy} onPress={mark}>
@@ -89,6 +127,11 @@ export default function Prayer() {
           : "Return to active prayers"}
       </Button>
       {r.status === "active" && (
+        <Button quiet disabled={busy} onPress={togglePin}>
+          {pinned ? "Unpin from Today" : "Pin to Today"}
+        </Button>
+      )}
+      {r.status === "active" && (
         <Pressable
           accessibilityRole="button"
           disabled={busy}
@@ -100,17 +143,33 @@ export default function Prayer() {
       )}
       {error}
       <View style={s.rule} />
+      <T style={s.heading}>Scriptures and quotes</T>
+      {scriptures.map((item) => (
+        <View key={item.id} style={{ gap: 3 }}>
+          <T>{item.content}</T>
+          {!!item.reference && (
+            <T style={{ fontWeight: "600" }}>{item.reference}</T>
+          )}
+        </View>
+      ))}
+      <Button
+        quiet
+        onPress={() => router.push({ pathname: "/scripture", params: { id } })}
+      >
+        Add scripture or quote
+      </Button>
+      <View style={s.rule} />
       <T style={s.heading}>Prayer history</T>
       {logs.length ? (
         logs.map((l) => (
-          <T key={l.id}>
-            ✓{" "}
-            {new Date(l.prayed_on + "T12:00:00").toLocaleDateString(undefined, {
-              month: "long",
-              day: "numeric",
-              year: "numeric",
-            })}
-          </T>
+          <View key={l.id} style={{ gap: 3 }}>
+            <T>
+              {formatPrayerDate(l.prayed_on)}
+              {l.prayed_at ? " · " + l.prayed_at.slice(0, 5) : ""}
+              {l.duration_minutes ? ` · ${l.duration_minutes} min` : ""}
+            </T>
+            {!!l.note && <T>{l.note}</T>}
+          </View>
         ))
       ) : (
         <T>Your first prayer date will appear here.</T>
