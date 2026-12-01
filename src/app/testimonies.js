@@ -1,5 +1,5 @@
 import React from "react";
-import { Share, View } from "react-native";
+import { View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { router } from "expo-router";
 import { usePrayer } from "../context";
@@ -14,12 +14,14 @@ import { Icon } from "../components/Icon";
 import { IconButton } from "../components/IconButton";
 import { PressableScale } from "../components/PressableScale";
 import { EmptyState } from "../components/EmptyState";
+import { useShareCard } from "../components/ShareCard";
 
 // Every answered prayer, newest first: a record of faithfulness to return to.
 export default function Testimonies() {
   const { colors } = useAppTheme();
   const { book } = usePrayer();
   const today = useToday();
+  const card = useShareCard();
   const answered = (book?.requests ?? [])
     .filter((item) => item.status === "answered")
     .sort((a, b) => (b.answered_at ?? "").localeCompare(a.answered_at ?? ""));
@@ -27,6 +29,7 @@ export default function Testimonies() {
   return (
     <Screen
       back
+      overlay={card.element}
       title="Answered prayers"
       subtitle={
         answered.length
@@ -135,9 +138,15 @@ export default function Testimonies() {
                     size={36}
                     color="gold"
                     onPress={() =>
-                      Share.share({
-                        message: `God answered my prayer: “${item.title}”.${note ? `\n\n${note}` : ""}${summary ? `\n\n${summary}.` : ""}`,
-                      }).catch(() => {})
+                      card.share({
+                        overline: answeredOn
+                          ? `Answered ${shortDate(answeredOn, today)}`
+                          : "Answered prayer",
+                        title: item.title,
+                        body: note || undefined,
+                        footnote: summary || undefined,
+                        text: `God answered my prayer: “${item.title}”.${note ? `\n\n${note}` : ""}${summary ? `\n\n${summary}.` : ""}`,
+                      })
                     }
                   />
                 </View>

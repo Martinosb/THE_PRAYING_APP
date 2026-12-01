@@ -53,15 +53,25 @@ export function Heatmap({ counts, today, weeks = 16 }) {
     >
       <View style={{ flexDirection: "row", gap: 3 }}>
         {monthLabels.map((label, index) => (
-          <View key={index} style={{ flex: 1 }}>
-            <Text
-              variant="caption"
-              color="subtle"
-              numberOfLines={1}
-              style={{ fontSize: 10, width: 40 }}
-            >
-              {label}
-            </Text>
+          <View
+            key={index}
+            style={{ flex: 1, overflow: "visible", height: 14 }}
+          >
+            {!!label && (
+              <Text
+                variant="caption"
+                color="subtle"
+                style={{
+                  fontSize: 10,
+                  lineHeight: 14,
+                  position: "absolute",
+                  left: 0,
+                  width: 48,
+                }}
+              >
+                {label}
+              </Text>
+            )}
           </View>
         ))}
       </View>

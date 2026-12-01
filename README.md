@@ -1,13 +1,15 @@
 # The Praying App
 
-An offline-first prayer book for Android and iOS. Capture prayer requests, organize them by category, and mark when you pray or when a prayer is answered. Set a daily reminder and see the days you prayed this week.
+A quiet place to carry your prayers. Keep the people and needs on your heart, pray for them one at a time, build a gentle daily rhythm, and remember how God answers. Offline-first, for Android and iOS.
 
 <p>
-  <img src="docs/screenshots/today.png" alt="Today screen showing a featured prayer and the weekly prayer rhythm" width="270">
-  <img src="docs/screenshots/requests.png" alt="Requests screen filtered to the School category, with Active status selected" width="270">
+  <img src="docs/screenshots/today.png" alt="Today: a greeting, today's progress, the featured prayer card with Pray, Prayed and Skip, and the list of what's next" width="200">
+  <img src="docs/screenshots/pray.png" alt="Pray mode: a full-screen page for one request with a prompt, a note button and Amen" width="200">
+  <img src="docs/screenshots/journey.png" alt="Journey: the streak, this week's goal and lifetime totals" width="200">
+  <img src="docs/screenshots/requests.png" alt="Requests grouped by category, with status, category and sort controls" width="200">
 </p>
 
-*Mobile-width browser previews with sample prayers.*
+*Mobile-width browser previews with sample prayers. Dark mode is also supported.*
 
 ## Run locally
 
@@ -30,12 +32,16 @@ For Google sign-in, enable the Google provider in that project and add `stillhou
 
 ## Design and implementation
 
-- **Categories come first.** Manage categories from Requests, with presets, colors, descriptions, and request counts. Edit a request to change its category, title, or details.
-- **Prayer history follows the device calendar.** The one-tap action records a prayer once per request per day. Detailed logs can record additional sessions with a date, time, duration, and note. Each request can also hold scriptures and quotes.
-- **Progress works offline.** Open it from Today for 7-, 30-, and 90-day views of prayer activity, categories, and overdue requests. Minutes appear when sessions have durations.
-- **Local writes come before network requests.** The native app stores each book and its pending writes together in SQLite. A signed-in account has a separate book from the guest book, and users choose when to import guest prayers.
-- **Sync retries while the app is in use.** It runs on launch, on foregrounding, once a minute while active, and on demand. Stable record IDs let the app retry inserts without duplicating them. The server’s row-level policies govern access to each account’s prayers.
-- **The UI adapts to the platform.** Expo Router powers navigation. iOS uses native tabs and Liquid Glass controls where supported, with an opaque fallback for Reduce Transparency and older versions.
+The interface follows the [UI maturity plan](docs/design/ui-maturity-plan.md); [progress](docs/design/progress.md) records what is done and what still needs a device check.
+
+- **Today is one prayer at a time.** The featured card is the top of a small deck. Swipe right or tap ✓ when you've prayed, swipe left to skip. A short "Amen" moment, a haptic and confetti mark each prayer, and every change can be undone from the toast.
+- **Pray mode** opens a quiet, full-screen session: an optional breathing intro, one request per page with its scripture and a prompt, notes, an optional quiet timer, and a summary. Time spent is logged automatically.
+- **A gentle rhythm, not guilt.** Streaks forgive one isolated missed day per week. A weekly goal (3 to 7 days), a 16-week calendar, milestones and a Monday reflection live on the Journey tab.
+- **Answered prayers are remembered.** Marking a request answered asks how it was answered, celebrates the moment and keeps a testimony. Testimonies can be shared as an image card.
+- **Reminders are personal.** Several daily times, each naming a request that's waiting, plus an optional evening nudge when a streak is at risk. Titles can be hidden from the lock screen. Tapping a reminder opens Today or Pray.
+- **Categories and requests.** Search titles, details and scripture. Filter by status and category, and sort four ways. Swipe a row to pray, pin or archive. Requests and empty categories can be deleted.
+- **Local writes come before network requests.** Each book and its pending writes are stored together (SQLite on native). Deletes are sent after creates and updates, children first. Testimony notes and queue preferences are kept on the device and survive sync.
+- **The UI adapts to the platform.** Native tabs on iOS and Android, SF Symbols and Material Symbols, form sheets on iOS and draggable sheets elsewhere, and Liquid Glass header buttons where available. Every animation has a Reduce Motion path, and controls have accessible labels and actions.
 
 ## Verification
 
@@ -43,11 +49,15 @@ For Google sign-in, enable the Google provider in that project and add `stillhou
 npm run lint
 npx tsc --noEmit
 TZ=America/New_York node tests/progress.mjs
+TZ=America/New_York node tests/habits.mjs
+node tests/sync-order.mjs
 ```
 
-A fresh checkout was tested in the browser without an environment file. Guest startup, request creation, prayer logging, and category filtering all passed. The Android reminder was also tested through notification delivery. The iOS simulator build has compiled, and the repository includes a [Maestro flow](.maestro/prayer.yaml) to run on an iOS simulator.
+`tests/habits.mjs` covers streaks, grace days, weeks, milestones and request deletion. `tests/sync-order.mjs` checks that deletes reach the server after creates, children first.
 
-The [prayer queue flow](.maestro/prayer-queue.yaml) checks pinning, skipping, one-tap prayer logging, and persistence after a restart. Use a fresh guest book on a test emulator. The flow creates two sample requests and captures screenshots of the queue.
+This version was tested in the browser without an environment file: onboarding, request creation, the Today card, Pray mode, pinning and skipping, answered prayers with their celebration, milestones, and persistence after a reload. Haptics, native tabs, sheets, reminders and swipe gestures need a run on Android and iOS; [progress](docs/design/progress.md) lists what to check.
+
+The [first-run flow](.maestro/prayer.yaml) goes through onboarding, prays from the Today card, marks the request answered and checks it after a restart. The [prayer queue flow](.maestro/prayer-queue.yaml) checks pinning, skipping, one-tap prayer logging, and persistence after a restart. Use a fresh guest book on a test emulator. The flow creates two sample requests and captures screenshots of the queue.
 
 ```sh
 maestro --device <serial> test -e APP_ID=com.connexional.stillhour .maestro/prayer-queue.yaml

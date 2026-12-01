@@ -16,6 +16,11 @@ const busy = [
   "/answered",
 ];
 
+// Whole path segments only: "/prayer" is not inside "/pray".
+export function isWithin(pathname, path) {
+  return pathname === path || pathname.startsWith(path + "/");
+}
+
 /**
  * Celebrates each newly earned milestone once. Milestones that were already
  * earned when this version first ran are recorded quietly instead.
@@ -36,7 +41,7 @@ export function MilestoneWatcher() {
       return;
     }
     const fresh = earned.find((id) => !prefs.seenMilestones.includes(id));
-    if (!fresh || busy.some((path) => pathname.startsWith(path))) return;
+    if (!fresh || busy.some((path) => isWithin(pathname, path))) return;
     clearTimeout(pending.current);
     // Let the prayer's own celebration finish first.
     pending.current = setTimeout(() => {

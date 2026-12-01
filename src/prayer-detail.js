@@ -29,6 +29,7 @@ import { SectionHeader } from "./components/SectionHeader";
 import { StatusBadge } from "./components/RequestRow";
 import { Menu } from "./components/Menu";
 import { EmptyState } from "./components/EmptyState";
+import { useShareCard } from "./components/ShareCard";
 
 export default function PrayerDetail() {
   const { colors } = useAppTheme();
@@ -38,6 +39,7 @@ export default function PrayerDetail() {
   const today = useToday();
   const [menu, setMenu] = useState(false);
   const [burst, setBurst] = useState(0);
+  const card = useShareCard();
   const request = book?.requests.find((item) => item.id === id);
 
   const logs = useMemo(
@@ -219,7 +221,12 @@ export default function PrayerDetail() {
           </View>
         ) : undefined
       }
-      overlay={burst > 0 && <PrayerConfetti key={burst} />}
+      overlay={
+        <>
+          {card.element}
+          {burst > 0 && <PrayerConfetti key={burst} />}
+        </>
+      }
     >
       <Animated.View entering={FadeIn.duration(260)} style={{ gap: space.md }}>
         <View
@@ -305,6 +312,7 @@ export default function PrayerDetail() {
           onEdit={() =>
             router.push({ pathname: "/answered", params: { id: request.id } })
           }
+          onShare={card.share}
         />
       )}
 
@@ -406,7 +414,15 @@ function Stat({ value, label }) {
   );
 }
 
-function TestimonyCard({ request, testimony, logs, carried, today, onEdit }) {
+function TestimonyCard({
+  request,
+  testimony,
+  logs,
+  carried,
+  today,
+  onEdit,
+  onShare,
+}) {
   const { colors } = useAppTheme();
   const answeredOn = request.answered_at?.slice(0, 10) ?? day();
   const summary = `Prayed ${plural(logs, "time")}${carried ? ` over ${plural(carried, "day")}` : ""}`;
@@ -435,9 +451,13 @@ function TestimonyCard({ request, testimony, logs, carried, today, onEdit }) {
           size={36}
           color="gold"
           onPress={() =>
-            Share.share({
-              message: `God answered my prayer: “${request.title}”.${testimony?.note ? `\n\n${testimony.note}` : ""}\n\n${summary}.`,
-            }).catch(() => {})
+            onShare({
+              overline: `Answered ${shortDate(answeredOn, today)}`,
+              title: request.title,
+              body: testimony?.note || undefined,
+              footnote: summary,
+              text: `God answered my prayer: “${request.title}”.${testimony?.note ? `\n\n${testimony.note}` : ""}\n\n${summary}.`,
+            })
           }
         />
       </View>

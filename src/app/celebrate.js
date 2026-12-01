@@ -1,9 +1,11 @@
-import React, { useEffect } from "react";
-import { Platform, Share, StyleSheet, View } from "react-native";
+import React, { useEffect, useState } from "react";
+import { Platform, StyleSheet, View } from "react-native";
 import Animated, { FadeIn, FadeInDown, ZoomIn } from "react-native-reanimated";
 import { BlurView } from "expo-blur";
 import { router, useLocalSearchParams } from "expo-router";
 import { usePrayer } from "../context";
+import { usePrefs } from "../prefs";
+import { maybeAskForReview } from "../review";
 import { milestones, metricLabels } from "../habits/milestones";
 import { answeredVerse, verseOfDay } from "../habits/verses";
 import { daysBetween, plural } from "../format";
@@ -16,8 +18,9 @@ import { Text } from "../components/Text";
 import { Button } from "../components/Button";
 import { Icon } from "../components/Icon";
 import { ArchMark } from "../components/ArchMark";
+import { useShareCard } from "../components/ShareCard";
 
-function close() {
+function dismiss() {
   if (router.canGoBack()) router.back();
   else router.replace("/");
 }
@@ -27,10 +30,49 @@ export default function Celebrate() {
   const { colors, scheme } = useAppTheme();
   const { answered, milestone } = useLocalSearchParams();
   const { book } = usePrayer();
+  const { prefs, update } = usePrefs();
+  const card = useShareCard();
+
+  // A second answered prayer, or two weeks of steady prayer, is the kind of
+  // moment worth asking about. Never from a button, at most once a version.
+  function close() {
+    dismiss();
+    const answeredCount =
+      book?.requests.filter((item) => item.status === "answered").length ?? 0;
+    if (
+      (answered && answeredCount >= 2) ||
+      milestone === "streak-14" ||
+      milestone === "streak-30"
+    )
+      setTimeout(() => maybeAskForReview(prefs, update), 700);
+  }
 
   useEffect(() => {
     haptic.celebrate();
   }, []);
+
+  // An answered prayer that also reaches an "answered" milestone is one
+  // moment, not two: show the milestone here and mark it as seen. Decided
+  // once, when the moment opens, so the badge stays put.
+  const [folded] = useState(() => {
+    if (typeof answered !== "string") return null;
+    const answeredCount =
+      book?.requests.filter((item) => item.status === "answered").length ?? 0;
+    return (
+      milestones.find(
+        (item) =>
+          item.metric === "answered" &&
+          item.target === answeredCount &&
+          !prefs.seenMilestones.includes(item.id),
+      ) ?? null
+    );
+  });
+  useEffect(() => {
+    if (folded)
+      update((current) => ({
+        seenMilestones: [...new Set([...current.seenMilestones, folded.id])],
+      }));
+  }, [folded, update]);
 
   const request =
     typeof answered === "string"
@@ -84,6 +126,7 @@ export default function Celebrate() {
           style={[StyleSheet.absoluteFill, { backgroundColor: colors.scrim }]}
         />
       </Animated.View>
+      {card.element}
       <PrayerConfetti variant="answered" medallion={false} />
       <Animated.View
         entering={ZoomIn.springify().duration(520).dampingRatio(0.72)}
@@ -181,7 +224,15 @@ export default function Celebrate() {
           <Button
             variant="onFeatured"
             icon="share"
-            onPress={() => Share.share({ message: share }).catch(() => {})}
+            onPress={() =>
+              card.share({
+                overline: eyebrow,
+                title,
+                body: `“${verse.text}”`,
+                footnote: verse.reference,
+                text: share,
+              })
+            }
             style={{ flex: 1 }}
           >
             Share
@@ -196,6 +247,21 @@ export default function Celebrate() {
           </Button>
         </Animated.View>
         {mark && <NextMilestone current={mark} />}
+        {folded && (
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: space.sm,
+              marginTop: space.xs,
+            }}
+          >
+            <Icon name="trophy" size={16} color={colors.featuredAccent} />
+            <Text variant="captionStrong" color="featuredAccent">
+              Milestone: {folded.title}
+            </Text>
+          </View>
+        )}
       </Animated.View>
     </View>
   );
@@ -214,7 +280,9 @@ function NextMilestone({ current }) {
       align="center"
       style={{ marginTop: space.xs }}
     >
-      Next: {next.title} · {next.target} {metricLabels[next.metric]}
+      {next.title.match(/^\d/)
+        ? `Next: ${next.title}`
+        : `Next: ${next.title} · ${next.target} ${metricLabels[next.metric]}`}
     </Text>
   );
 }
