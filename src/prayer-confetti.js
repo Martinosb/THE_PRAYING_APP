@@ -121,16 +121,18 @@ export function PrayerConfetti({
       <View
         style={[styles.origin, origin && { left: origin.x, top: origin.y }]}
       >
-        <Animated.View
-          style={[
-            styles.halo,
-            {
-              borderColor: c.featuredAccent,
-              opacity: animate([0.04, 0.12, 0.5], [0, 0.6, 0]),
-              transform: [{ scale: animate([0.04, 0.5], [0.7, 1.85]) }],
-            },
-          ]}
-        />
+        {medallion && (
+          <Animated.View
+            style={[
+              styles.halo,
+              {
+                borderColor: c.featuredAccent,
+                opacity: animate([0.04, 0.12, 0.5], [0, 0.6, 0]),
+                transform: [{ scale: animate([0.04, 0.5], [0.7, 1.85]) }],
+              },
+            ]}
+          />
+        )}
         {papers.map((paper, index) => (
           <Animated.View
             key={index}

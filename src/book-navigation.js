@@ -23,7 +23,7 @@ export default function BookNavigation() {
   const insets = useSafeAreaInsets();
   return (
     <Tabs style={{ flex: 1, backgroundColor: colors.canvas }}>
-      <TabSlot />
+      <TabSlot style={{ flex: 1 }} />
       <TabList asChild>
         <View
           accessibilityRole="tablist"

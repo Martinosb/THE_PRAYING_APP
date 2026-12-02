@@ -61,6 +61,12 @@ export default function Testimonies() {
             <Animated.View
               key={item.id}
               entering={FadeInDown.duration(320).delay(Math.min(index, 6) * 50)}
+              style={{
+                borderRadius: radius.lg,
+                borderCurve: "continuous",
+                backgroundColor: colors.goldSoft,
+                overflow: "hidden",
+              }}
             >
               <PressableScale
                 haptic="tap"
@@ -73,10 +79,8 @@ export default function Testimonies() {
                 }
                 style={{
                   padding: space.xl,
+                  paddingBottom: space.sm,
                   gap: space.md,
-                  borderRadius: radius.lg,
-                  borderCurve: "continuous",
-                  backgroundColor: colors.goldSoft,
                 }}
               >
                 <View
@@ -122,35 +126,38 @@ export default function Testimonies() {
                     Tap to write how it was answered.
                   </Text>
                 )}
-                <View
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                  }}
-                >
-                  <Text variant="captionStrong" color="muted">
-                    {summary}
-                  </Text>
-                  <IconButton
-                    icon="share"
-                    label="Share this testimony"
-                    size={36}
-                    color="gold"
-                    onPress={() =>
-                      card.share({
-                        overline: answeredOn
-                          ? `Answered ${shortDate(answeredOn, today)}`
-                          : "Answered prayer",
-                        title: item.title,
-                        body: note || undefined,
-                        footnote: summary || undefined,
-                        text: `God answered my prayer: “${item.title}”.${note ? `\n\n${note}` : ""}${summary ? `\n\n${summary}.` : ""}`,
-                      })
-                    }
-                  />
-                </View>
               </PressableScale>
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  paddingLeft: space.xl,
+                  paddingRight: space.md,
+                  paddingBottom: space.md,
+                }}
+              >
+                <Text variant="captionStrong" color="muted">
+                  {summary}
+                </Text>
+                <IconButton
+                  icon="share"
+                  label="Share this testimony"
+                  size={36}
+                  color="gold"
+                  onPress={() =>
+                    card.share({
+                      overline: answeredOn
+                        ? `Answered ${shortDate(answeredOn, today)}`
+                        : "Answered prayer",
+                      title: item.title,
+                      body: note || undefined,
+                      footnote: summary || undefined,
+                      text: `God answered my prayer: “${item.title}”.${note ? `\n\n${note}` : ""}${summary ? `\n\n${summary}.` : ""}`,
+                    })
+                  }
+                />
+              </View>
             </Animated.View>
           );
         })

@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Switch, View } from "react-native";
+import { View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { router, useLocalSearchParams } from "expo-router";
 import { randomUUID } from "expo-crypto";
@@ -19,6 +19,7 @@ import { Text } from "../components/Text";
 import { Field } from "../components/Field";
 import { Chip } from "../components/Chip";
 import { useToast } from "../components/Toast";
+import { Toggle } from "../components/Toggle";
 
 export default function RequestFormScreen() {
   const { id, category } = useLocalSearchParams();
@@ -290,16 +291,7 @@ function RequestForm({ request, initialCategory }) {
             Pinned requests come first in your daily list.
           </Text>
         </View>
-        <Switch
-          accessibilityLabel="Pin to Today"
-          value={pinned}
-          onValueChange={(value) => {
-            haptic.select();
-            setPinned(value);
-          }}
-          trackColor={{ true: colors.accent, false: colors.outline }}
-          thumbColor={colors.raised}
-        />
+        <Toggle label="Pin to Today" value={pinned} onChange={setPinned} />
       </View>
     </FormSheet>
   );
