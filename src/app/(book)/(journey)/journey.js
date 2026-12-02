@@ -5,7 +5,7 @@ import { router } from "expo-router";
 import { usePrayer } from "../../../context";
 import { usePrefs } from "../../../prefs";
 import { useInsights, useToday } from "../../../habits/use-insights";
-import { milestones, metricLabels } from "../../../habits/milestones";
+import { milestones, metricLabel } from "../../../habits/milestones";
 import { prayerProgress } from "../../../prayer-stats";
 import { categoryColor } from "../../../categories";
 import { lastPrayedLabel, plural, shortDate } from "../../../format";
@@ -415,7 +415,8 @@ function Milestones({ insights }) {
                 />
               </View>
               <Text variant="caption" color="subtle">
-                {next.target - next.current} more {metricLabels[next.metric]}
+                {next.target - next.current} more{" "}
+                {metricLabel(next.metric, next.target - next.current)}
               </Text>
             </View>
           </View>

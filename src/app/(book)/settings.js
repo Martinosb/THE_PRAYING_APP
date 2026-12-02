@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Linking, Platform, Switch, View } from "react-native";
+import { Linking, Platform, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { randomUUID } from "expo-crypto";
 import Constants from "expo-constants";
@@ -15,7 +15,6 @@ import {
   requestReminderPermission,
 } from "../../reminders";
 import { appearanceOptions, useAppTheme } from "../../theme";
-import { haptic } from "../../motion/haptics";
 import { clockLabel } from "../../format";
 import { radius, space } from "../../design/tokens";
 import { Screen } from "../../components/Screen";
@@ -27,6 +26,7 @@ import { Chip } from "../../components/Chip";
 import { IconButton } from "../../components/IconButton";
 import { SegmentedControl } from "../../components/SegmentedControl";
 import { TimeField } from "../../components/TimeField";
+import { Toggle } from "../../components/Toggle";
 import { useToast } from "../../components/Toast";
 
 const appearanceLabels = { system: "System", light: "Light", dark: "Dark" };
@@ -585,21 +585,5 @@ function Row({ icon, label, detail = undefined, divider = false, children }) {
       </View>
       {children}
     </View>
-  );
-}
-
-function Toggle({ value, onChange, label }) {
-  const { colors } = useAppTheme();
-  return (
-    <Switch
-      accessibilityLabel={label}
-      value={value}
-      onValueChange={(next) => {
-        haptic.select();
-        onChange(next);
-      }}
-      trackColor={{ true: colors.accent, false: colors.outline }}
-      thumbColor={Platform.OS === "ios" ? undefined : colors.raised}
-    />
   );
 }

@@ -131,6 +131,17 @@ export const milestones = [
   },
 ];
 
+/** "1 more prayer", "3 more prayers". */
+export function metricLabel(metric, count) {
+  const singular = {
+    prayers: "prayer",
+    longest: "day in a row",
+    answered: "answered",
+    minutes: "minute",
+  };
+  return count === 1 ? singular[metric] : metricLabels[metric];
+}
+
 export const metricLabels = {
   prayers: "prayers",
   longest: "days in a row",

@@ -52,11 +52,18 @@ export default function Categories() {
             return (
               <View
                 key={category.id}
-                style={
-                  index > 0
-                    ? { borderTopWidth: 1, borderTopColor: colors.divider }
-                    : undefined
-                }
+                style={[
+                  {
+                    flexDirection: "row",
+                    alignItems: "center",
+                    backgroundColor: colors.surface,
+                    paddingRight: space.xs,
+                  },
+                  index > 0 && {
+                    borderTopWidth: 1,
+                    borderTopColor: colors.divider,
+                  },
+                ]}
               >
                 <PressableScale
                   haptic="tap"
@@ -69,11 +76,12 @@ export default function Categories() {
                     })
                   }
                   style={({ pressed }) => ({
+                    flex: 1,
                     flexDirection: "row",
                     alignItems: "center",
                     gap: space.md,
                     paddingLeft: space.lg,
-                    paddingRight: space.xs,
+                    paddingRight: space.sm,
                     paddingVertical: space.md,
                     minHeight: 64,
                     backgroundColor: pressed ? colors.pressed : colors.surface,
@@ -95,18 +103,18 @@ export default function Categories() {
                         .join(" · ")}
                     </Text>
                   </View>
-                  <IconButton
-                    icon="edit"
-                    label={`Edit ${category.name}`}
-                    color="muted"
-                    onPress={() =>
-                      router.push({
-                        pathname: "/category",
-                        params: { id: category.id },
-                      })
-                    }
-                  />
                 </PressableScale>
+                <IconButton
+                  icon="edit"
+                  label={`Edit ${category.name}`}
+                  color="muted"
+                  onPress={() =>
+                    router.push({
+                      pathname: "/category",
+                      params: { id: category.id },
+                    })
+                  }
+                />
               </View>
             );
           })}
