@@ -8,7 +8,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { useUI } from "./ui";
+import { useAppTheme } from "./theme";
 
 const colors = ["#BD8C38", "#EDC980", "#E5D8B6", "#6C8D78", "#92AB95"];
 const duration = 1650;
@@ -19,9 +19,7 @@ const papers = Array.from({ length: paperCount }, (_, index) => {
   const angle = (index / paperCount) * 2 * Math.PI;
   const arc = index % (paperCount / 2);
   const inner = index % 2 === 0;
-  const spread = inner
-    ? 0.31 + (index % 5) * 0.025
-    : 0.76 + (arc % 5) * 0.04;
+  const spread = inner ? 0.31 + (index % 5) * 0.025 : 0.76 + (arc % 5) * 0.04;
   const lift = Math.sin(angle) * (inner ? 0.17 : 0.29) - 0.25;
   const landing = 0.29 + (index % 7) * 0.037;
   const start = 0.055 + (index % 4) * 0.018;
@@ -40,9 +38,26 @@ const papers = Array.from({ length: paperCount }, (_, index) => {
   };
 });
 
-export function PrayerConfetti() {
-  const { c } = useUI();
-  const { width, height } = useWindowDimensions();
+/**
+ * A short burst of paper around a gold check.
+ *
+ * @param {object} props
+ * @param {{ x: number, y: number }} [props.origin] Window coordinates of the burst.
+ * @param {"prayed" | "answered"} [props.variant]
+ * @param {() => void} [props.onDone]
+ * @param {boolean} [props.medallion] Draw the gold check in the middle.
+ */
+export function PrayerConfetti({
+  origin = undefined,
+  variant = "prayed",
+  onDone = undefined,
+  medallion = true,
+}) {
+  const { colors: c } = useAppTheme();
+  const screen = useWindowDimensions();
+  const grand = variant === "answered";
+  const width = screen.width * (grand ? 1.35 : 1);
+  const height = screen.height * (grand ? 1.2 : 1);
   const [visible, setVisible] = useState(false);
   const [progress] = useState(() => new Animated.Value(0));
 
@@ -50,7 +65,7 @@ export function PrayerConfetti() {
     let active = true;
     const animation = Animated.timing(progress, {
       toValue: 1,
-      duration,
+      duration: grand ? duration * 1.35 : duration,
       easing: Easing.linear,
       useNativeDriver: Platform.OS !== "web",
       isInteraction: false,
@@ -70,7 +85,10 @@ export function PrayerConfetti() {
         if (!active || reducedMotion) return;
         setVisible(true);
         animation.start(({ finished }) => {
-          if (active && finished) setVisible(false);
+          if (active && finished) {
+            setVisible(false);
+            onDone?.();
+          }
         });
       })
       .catch(() => {});
@@ -79,12 +97,18 @@ export function PrayerConfetti() {
       animation.stop();
       subscription?.remove();
     };
+    // The burst plays once per mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [progress]);
 
   if (!visible) return null;
 
   function animate(inputRange, outputRange) {
-    return progress.interpolate({ inputRange, outputRange, extrapolate: "clamp" });
+    return progress.interpolate({
+      inputRange,
+      outputRange,
+      extrapolate: "clamp",
+    });
   }
 
   return (
@@ -94,17 +118,21 @@ export function PrayerConfetti() {
       importantForAccessibility="no-hide-descendants"
       style={StyleSheet.absoluteFill}
     >
-      <View style={styles.origin}>
-        <Animated.View
-          style={[
-            styles.halo,
-            {
-              borderColor: c.featuredAccent,
-              opacity: animate([0.04, 0.12, 0.5], [0, 0.6, 0]),
-              transform: [{ scale: animate([0.04, 0.5], [0.7, 1.85]) }],
-            },
-          ]}
-        />
+      <View
+        style={[styles.origin, origin && { left: origin.x, top: origin.y }]}
+      >
+        {medallion && (
+          <Animated.View
+            style={[
+              styles.halo,
+              {
+                borderColor: c.featuredAccent,
+                opacity: animate([0.04, 0.12, 0.5], [0, 0.6, 0]),
+                transform: [{ scale: animate([0.04, 0.5], [0.7, 1.85]) }],
+              },
+            ]}
+          />
+        )}
         {papers.map((paper, index) => (
           <Animated.View
             key={index}
@@ -115,7 +143,12 @@ export function PrayerConfetti() {
                 height: paper.height,
                 backgroundColor: paper.color,
                 opacity: animate(
-                  [paper.start, paper.start + 0.07, paper.end - 0.24, paper.end],
+                  [
+                    paper.start,
+                    paper.start + 0.07,
+                    paper.end - 0.24,
+                    paper.end,
+                  ],
                   [0, 1, 0.9, 0],
                 ),
                 transform: [
@@ -123,7 +156,8 @@ export function PrayerConfetti() {
                     translateX: animate(
                       paper.times,
                       flightFrames.map(
-                        (time) => width * 0.46 * paper.x * (1 - (1 - time) ** 3),
+                        (time) =>
+                          width * 0.46 * paper.x * (1 - (1 - time) ** 3),
                       ),
                     ),
                   },
@@ -145,40 +179,50 @@ export function PrayerConfetti() {
                     ),
                   },
                   {
-                    scaleX: animate(paper.times, [0.65, 1, 0.45, 0.9, 0.55, 0.85]),
+                    scaleX: animate(
+                      paper.times,
+                      [0.65, 1, 0.45, 0.9, 0.55, 0.85],
+                    ),
                   },
                 ],
               },
             ]}
           />
         ))}
-        <Animated.View
-          style={[
-            styles.medallion,
-            {
-              backgroundColor: c.featured,
-              borderColor: c.featuredAccent,
-              opacity: animate([0, 0.12, 0.62, 0.82], [0, 1, 1, 0]),
-              transform: [
-                { scale: animate([0, 0.12, 0.25, 0.62, 0.82], [0.64, 1.07, 1, 1, 0.95]) },
-              ],
-            },
-          ]}
-        >
+        {medallion && (
           <Animated.View
             style={[
-              styles.check,
+              styles.medallion,
               {
+                backgroundColor: c.featured,
                 borderColor: c.featuredAccent,
-                opacity: animate([0.08, 0.2], [0, 1]),
+                opacity: animate([0, 0.12, 0.62, 0.82], [0, 1, 1, 0]),
                 transform: [
-                  { rotate: "45deg" },
-                  { scale: animate([0.08, 0.2, 0.28], [0.65, 1.08, 1]) },
+                  {
+                    scale: animate(
+                      [0, 0.12, 0.25, 0.62, 0.82],
+                      [0.64, 1.07, 1, 1, 0.95],
+                    ),
+                  },
                 ],
               },
             ]}
-          />
-        </Animated.View>
+          >
+            <Animated.View
+              style={[
+                styles.check,
+                {
+                  borderColor: c.featuredAccent,
+                  opacity: animate([0.08, 0.2], [0, 1]),
+                  transform: [
+                    { rotate: "45deg" },
+                    { scale: animate([0.08, 0.2, 0.28], [0.65, 1.08, 1]) },
+                  ],
+                },
+              ]}
+            />
+          </Animated.View>
+        )}
       </View>
     </View>
   );

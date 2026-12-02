@@ -1,0 +1,11 @@
+appId: ${APP_ID}
+---
+# Milestones can appear a moment after a prayer. Close one if it does.
+- extendedWaitUntil:
+    visible:
+      id: "celebrate-done"
+    timeout: 2500
+    optional: true
+- tapOn:
+    id: "celebrate-done"
+    optional: true

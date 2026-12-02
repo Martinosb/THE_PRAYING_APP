@@ -23,6 +23,12 @@ export function apply(book, index, row, kind = undefined) {
   const key = groups[index];
   const records = book[key] ?? [];
   const found = records.some((item) => item.id === row.id);
+  if (kind === "delete")
+    return {
+      ...book,
+      [key]: records.filter((item) => item.id !== row.id),
+      pending: [...book.pending, { index, row: { id: row.id }, kind }],
+    };
   return {
     ...book,
     [key]: found
@@ -33,6 +39,42 @@ export function apply(book, index, row, kind = undefined) {
       { index, row, kind: kind ?? (found ? "update" : "create") },
     ],
   };
+}
+
+// Remove a request with everything that belongs to it. Children are queued
+// first so the server never sees a log or scripture without its request.
+export function deleteRequest(book, id) {
+  let next = book;
+  for (const log of book.logs.filter((item) => item.request_id === id))
+    next = apply(next, 2, log, "delete");
+  for (const item of (book.scriptures ?? []).filter(
+    (row) => row.request_id === id,
+  ))
+    next = apply(next, 3, item, "delete");
+  next = apply(next, 1, { id }, "delete");
+  const testimonies = { ...next.testimonies };
+  delete testimonies[id];
+  return {
+    ...next,
+    testimonies,
+    prayerQueue: next.prayerQueue && {
+      ...next.prayerQueue,
+      pinned: (next.prayerQueue.pinned || []).filter((pin) => pin !== id),
+      skipped: (next.prayerQueue.skipped || []).filter((skip) => skip !== id),
+    },
+  };
+}
+
+// Undo a one-tap prayer: remove today's quick log for this request.
+export function unrecordPrayer(book, id, date) {
+  const log = book.logs.find(
+    (item) =>
+      item.request_id === id &&
+      item.prayed_on === date &&
+      !item.note &&
+      !item.duration_minutes,
+  );
+  return log ? apply(book, 2, log, "delete") : book;
 }
 export function recordPrayer(book, id, now, uuid) {
   const date = day(now);
@@ -65,7 +107,7 @@ export function remapOperation(operation, categoryIds) {
   const { index, kind } = operation;
   const row = { ...operation.row };
   if (index === 0 && categoryIds[row.id]) {
-    if (kind !== "update") return null;
+    if (kind !== "update" && kind !== "delete") return null;
     row.id = categoryIds[row.id];
   }
   if (index === 1 && categoryIds[row.category_id])
@@ -80,10 +122,25 @@ export async function synchronize(
   saveCategoryId = undefined,
 ) {
   const categoryIds = { ...book.categoryIds };
-  // Send categories first so a later move can repair a deleted category reference.
-  const operations = groups.flatMap((_, index) =>
-    book.pending.filter((operation) => operation.index === index),
-  );
+  // Send categories first so a later move can repair a deleted category
+  // reference. Deletes go last and children first, so a request is removed
+  // only after its logs and scriptures.
+  const operations = [
+    ...groups.flatMap((_, index) =>
+      book.pending.filter(
+        (operation) => operation.index === index && operation.kind !== "delete",
+      ),
+    ),
+    ...groups
+      .map((_, index) => index)
+      .reverse()
+      .flatMap((index) =>
+        book.pending.filter(
+          (operation) =>
+            operation.index === index && operation.kind === "delete",
+        ),
+      ),
+  ];
   for (const [position, operation] of operations.entries()) {
     const patch = remapOperation(operation, categoryIds);
     if (!patch) continue;
@@ -92,6 +149,14 @@ export async function synchronize(
     const kind =
       patch.kind ?? (index === 1 && !row.title ? "update" : "create");
     const table = client.from(tables[index]);
+    if (kind === "delete") {
+      const removed = await table
+        .delete()
+        .eq("user_id", owner)
+        .eq("id", row.id);
+      if (removed.error) throw removed.error;
+      continue;
+    }
     const write = (fields) =>
       kind === "update"
         ? table.update(fields).eq("user_id", owner).eq("id", row.id)
@@ -200,5 +265,9 @@ export function importGuest(book, guest, uuid) {
       next = apply(next, index, copy);
     }
   }
-  return { ...next, imported: ids };
+  const testimonies = { ...next.testimonies };
+  for (const [requestId, testimony] of Object.entries(guest.testimonies ?? {}))
+    if (ids[requestId] && !testimonies[ids[requestId]])
+      testimonies[ids[requestId]] = testimony;
+  return { ...next, imported: ids, testimonies };
 }

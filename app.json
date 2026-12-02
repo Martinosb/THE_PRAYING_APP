@@ -20,7 +20,8 @@
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon.png",
         "backgroundColor": "#193C33"
-      }
+      },
+      "softwareKeyboardLayoutMode": "resize"
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -32,7 +33,21 @@
       "expo-sqlite",
       "expo-font",
       "expo-web-browser",
-      "expo-system-ui"
+      "expo-system-ui",
+      "expo-sharing",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 150,
+          "resizeMode": "contain",
+          "backgroundColor": "#193C33",
+          "dark": {
+            "image": "./assets/splash-icon.png",
+            "backgroundColor": "#1F3A2F"
+          }
+        }
+      ]
     ],
     "extra": {
       "router": {

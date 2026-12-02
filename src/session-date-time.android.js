@@ -2,30 +2,30 @@ import React from "react";
 import { Keyboard, View } from "react-native";
 import { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { day } from "./book";
-import { formatPrayerDate, localDate } from "./prayer-stats";
-import { Button, T, useUI } from "./ui";
+import { localDate } from "./prayer-stats";
+import { relativeDay, clockLabel } from "./format";
+import { FormLabel } from "./form-sheet";
+import { space } from "./design/tokens";
+import { Button } from "./components/Button";
 
 export function SessionDateTime({ date, time, onDateChange, onTimeChange }) {
-  const { c, s } = useUI();
-  const dateLabel = formatPrayerDate(date);
+  const today = day();
   const timeValue = new Date();
   if (time) {
     const [hours, minutes] = time.split(":").map(Number);
     timeValue.setHours(hours, minutes, 0, 0);
   }
-
-  const timeLabel = time
-    ? timeValue.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
-    : "Add time";
+  const dateLabel = relativeDay(date, today);
+  const timeLabel = time ? clockLabel(time) : "Add a time";
 
   function openDate() {
     Keyboard.dismiss();
-    const latestDate = new Date();
-    latestDate.setHours(23, 59, 59, 999);
+    const latest = new Date();
+    latest.setHours(23, 59, 59, 999);
     DateTimePickerAndroid.open({
       value: localDate(date),
       mode: "date",
-      maximumDate: latestDate,
+      maximumDate: latest,
       onValueChange: (_, value) => onDateChange(day(value)),
     });
   }
@@ -35,37 +35,46 @@ export function SessionDateTime({ date, time, onDateChange, onTimeChange }) {
     DateTimePickerAndroid.open({
       value: timeValue,
       mode: "time",
-      onValueChange: (_, value) => {
-        const hours = String(value.getHours()).padStart(2, "0");
-        const minutes = String(value.getMinutes()).padStart(2, "0");
-        onTimeChange(hours + ":" + minutes);
-      },
+      onValueChange: (_, value) =>
+        onTimeChange(
+          `${String(value.getHours()).padStart(2, "0")}:${String(value.getMinutes()).padStart(2, "0")}`,
+        ),
     });
   }
 
   return (
-    <>
-      <View style={{ gap: 6 }}>
-        <T style={{ fontWeight: "600", color: c.text }}>Date</T>
-        <Button quiet label={`Date, ${dateLabel}`} onPress={openDate}>
+    <View style={{ gap: space.sm }}>
+      <FormLabel>When</FormLabel>
+      <View style={{ flexDirection: "row", gap: space.sm, flexWrap: "wrap" }}>
+        <Button
+          variant="secondary"
+          size="md"
+          icon="calendar"
+          label={`Date, ${dateLabel}`}
+          onPress={openDate}
+        >
           {dateLabel}
         </Button>
+        <Button
+          variant="secondary"
+          size="md"
+          icon="timer"
+          label={`Time, ${timeLabel}`}
+          onPress={openTime}
+        >
+          {timeLabel}
+        </Button>
+        {!!time && (
+          <Button
+            variant="tertiary"
+            size="md"
+            label="Clear time"
+            onPress={() => onTimeChange("")}
+          >
+            Clear
+          </Button>
+        )}
       </View>
-      <View style={{ gap: 6 }}>
-        <T style={{ fontWeight: "600", color: c.text }}>Time (optional)</T>
-        <View style={s.wrap}>
-          <View style={{ flex: 1 }}>
-            <Button quiet label={`Time, ${timeLabel}`} onPress={openTime}>
-              {timeLabel}
-            </Button>
-          </View>
-          {!!time && (
-            <Button quiet label="Clear time" onPress={() => onTimeChange("")}>
-              Clear
-            </Button>
-          )}
-        </View>
-      </View>
-    </>
+    </View>
   );
 }

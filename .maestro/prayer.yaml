@@ -1,28 +1,64 @@
 appId: com.connexional.stillhour
 ---
+# First run: onboarding creates a request, the Today card records a prayer,
+# the request is marked answered, and everything survives a restart.
 - launchApp:
     clearState: true
-- assertVisible: "Today’s prayers"
-- takeScreenshot: today
-- tapOn: "Add your first request"
-- tapOn: "Prayer request"
+- extendedWaitUntil:
+    visible: "A quiet place to carry your prayers"
+    timeout: 20000
+- takeScreenshot: welcome
+- tapOn:
+    id: "onboarding-start"
+- tapOn:
+    id: "onboarding-continue"
+- tapOn: "Family"
+- tapOn:
+    id: "onboarding-continue"
+- tapOn:
+    id: "onboarding-request"
 - inputText: "Peace at home"
 - hideKeyboard
-- tapOn: "Family"
-- tapOn: "Save request"
-- assertVisible: "Peace at home"
-- tapOn: "Mark prayed today"
-- assertVisible: ".*Prayed today"
-- takeScreenshot: detail
-- tapOn: "Request actions"
-- tapOn: "Mark as answered"
-- assertVisible: "Answered.*"
-- tapOn: "Request actions"
-- assertVisible: "Return to active prayers"
+- tapOn:
+    id: "onboarding-continue"
+- tapOn: "Not now"
+- tapOn:
+    id: "onboarding-finish"
+- extendedWaitUntil:
+    visible: "Peace at home"
+    timeout: 10000
+- takeScreenshot: today
+- tapOn:
+    id: "today-prayed"
+- assertVisible: "Amen"
+- extendedWaitUntil:
+    visible: "You’ve prayed through today’s list"
+    timeout: 5000
+- takeScreenshot: prayed
+- runFlow:
+    file: helpers/dismiss-celebration.yaml
+    env:
+      APP_ID: com.connexional.stillhour
+- tapOn: "Requests"
+- tapOn: "Peace at home.*"
+- assertVisible: "Has God answered this prayer?"
+- tapOn:
+    id: "detail-answered"
+- tapOn:
+    id: "sheet-save"
+- extendedWaitUntil:
+    visible: "Prayer answered"
+    timeout: 5000
+- takeScreenshot: answered
+- tapOn:
+    id: "celebrate-done"
 - stopApp
 - launchApp
+- runFlow:
+    file: helpers/dismiss-celebration.yaml
+    env:
+      APP_ID: com.connexional.stillhour
 - tapOn: "Requests"
-- tapOn: "Status, active"
-- tapOn: "Answered"
-- assertVisible: ".*Peace at home.*"
+- tapOn: "Answered.*"
+- assertVisible: "Peace at home.*"
 - takeScreenshot: requests

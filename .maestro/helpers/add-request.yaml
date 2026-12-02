@@ -1,7 +1,16 @@
 appId: ${APP_ID}
 ---
-- tapOn: "Prayer request"
+- tapOn:
+    id: "request-title"
 - inputText: ${TITLE}
 - hideKeyboard
-- tapOn: "Save request"
-- assertVisible: ${TITLE}
+- runFlow:
+    when:
+      true: ${PIN == 'yes'}
+    commands:
+      - tapOn: "Pin to Today"
+- tapOn:
+    id: "sheet-save"
+- extendedWaitUntil:
+    visible: ${TITLE}
+    timeout: 5000

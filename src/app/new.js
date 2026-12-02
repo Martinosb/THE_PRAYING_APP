@@ -1,14 +1,25 @@
 import React, { useState } from "react";
 import { View } from "react-native";
-import * as Haptics from "expo-haptics";
+import Animated, { FadeIn } from "react-native-reanimated";
 import { router, useLocalSearchParams } from "expo-router";
 import { randomUUID } from "expo-crypto";
 import { usePrayer } from "../context";
 import { apply } from "../book";
-import { findCategory } from "../categories";
-import { FormSheet } from "../form-sheet";
-import { useAction } from "../frame";
-import { T, Field, Button, useUI } from "../ui";
+import {
+  categoryColor,
+  categoryColors,
+  categoryPresets,
+  findCategory,
+} from "../categories";
+import { FormLabel, FormSheet, closeSheet } from "../form-sheet";
+import { haptic } from "../motion/haptics";
+import { space } from "../design/tokens";
+import { useAppTheme } from "../theme";
+import { Text } from "../components/Text";
+import { Field } from "../components/Field";
+import { Chip } from "../components/Chip";
+import { useToast } from "../components/Toast";
+import { Toggle } from "../components/Toggle";
 
 export default function RequestFormScreen() {
   const { id, category } = useLocalSearchParams();
@@ -17,7 +28,9 @@ export default function RequestFormScreen() {
   if (!book || (id && !request))
     return (
       <FormSheet title={id ? "Edit request" : "New request"}>
-        <T>{book ? "Request unavailable." : "Opening request…"}</T>
+        <Text color="muted">
+          {book ? "This request is no longer available." : "Opening…"}
+        </Text>
       </FormSheet>
     );
   const categoryId = request?.category_id ?? category;
@@ -33,134 +46,253 @@ export default function RequestFormScreen() {
   );
 }
 
+function nextColor(book) {
+  const used = new Set(
+    book.categories.map((item) => categoryColor(item.color).toLowerCase()),
+  );
+  return (
+    categoryColors.find((value) => !used.has(value.toLowerCase())) ??
+    categoryColors[book.categories.length % categoryColors.length]
+  );
+}
+
 function RequestForm({ request, initialCategory }) {
-  const { c, s } = useUI();
+  const { colors } = useAppTheme();
   const { book, edit, sync } = usePrayer();
+  const toast = useToast();
   const [original] = useState(request);
   const [categoryAtOpen] = useState(initialCategory);
   const [title, setTitle] = useState(request?.title ?? "");
   const [details, setDetails] = useState(request?.details ?? "");
-  const [name, setName] = useState(initialCategory?.name ?? "");
-  const [categoryId, setCategoryId] = useState(initialCategory?.id);
-  const [customCategory, setCustomCategory] = useState(false);
-  const { act, error, busy } = useAction();
-  const choices = book.categories.length
-    ? book.categories
-    : [{ name: "Personal" }, { name: "Family" }, { name: "Community" }];
-  const options = choices.some((item) => item.name.toLowerCase() === "personal")
-    ? choices
-    : [{ name: "Personal" }, ...choices];
+  const [choice, setChoice] = useState(
+    /** @type {{ id?: string, name: string, color?: string } | null} */ (
+      initialCategory
+        ? { id: initialCategory.id, name: initialCategory.name }
+        : null
+    ),
+  );
+  const [custom, setCustom] = useState(false);
+  const [customName, setCustomName] = useState("");
+  const [pinned, setPinned] = useState(
+    !!request && !!book.prayerQueue?.pinned?.includes(request.id),
+  );
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  // Existing categories, or a few gentle suggestions for a brand-new book.
+  const options = book.categories.length
+    ? book.categories.map((item) => ({
+        id: item.id,
+        name: item.name,
+        color: categoryColor(item.color),
+      }))
+    : categoryPresets.slice(0, 4).map((item) => ({
+        name: item.name,
+        color: item.color,
+        description: item.description,
+      }));
 
   async function save() {
     const trimmedTitle = title.trim();
-    const trimmedDetails = details.trim() || null;
-    if (!trimmedTitle) throw Error("Give your request a title.");
+    if (!trimmedTitle) {
+      setError("Give your request a title.");
+      haptic.error();
+      return;
+    }
+    setBusy(true);
+    setError("");
     const id = original?.id ?? randomUUID();
     const created_at = new Date().toISOString();
-    await edit((old) => {
-      if (original && !old.requests.some((row) => row.id === id))
-        throw Error("This request is unavailable.");
-      const fields = {};
-      if (!original || trimmedTitle !== original.title)
-        fields.title = trimmedTitle;
-      if (!original || trimmedDetails !== (original.details || null))
-        fields.details = trimmedDetails;
+    const trimmedDetails = details.trim() || null;
+    try {
+      await edit((old) => {
+        if (original && !old.requests.some((row) => row.id === id))
+          throw Error("This request is no longer available.");
+        const fields = {};
+        if (!original || trimmedTitle !== original.title)
+          fields.title = trimmedTitle;
+        if (!original || trimmedDetails !== (original.details || null))
+          fields.details = trimmedDetails;
 
-      let next = old;
-      if (
-        !original ||
-        categoryId !== categoryAtOpen?.id ||
-        name !== (categoryAtOpen?.name ?? "")
-      ) {
-        const categoryName = name.trim() || "Personal";
-        let category =
-          old.categories.find(
-            (item) =>
-              item.id === categoryId ||
-              item.id === old.categoryIds?.[categoryId],
-          ) ?? findCategory(old, categoryName);
-        if (categoryId && !category)
-          throw Error("That category is unavailable. Choose another category.");
-        if (!category) {
-          if (categoryName.length > 60)
-            throw Error("New category names can be up to 60 characters.");
-          category = { id: randomUUID(), name: categoryName, created_at };
-          next = apply(next, 0, category);
+        let next = old;
+        // New requests always belong somewhere; "Personal" is the quiet default.
+        const wanted = custom
+          ? { name: customName.trim() }
+          : (choice ?? (original ? null : { name: "Personal" }));
+        if (
+          wanted &&
+          (!original ||
+            wanted.id !== categoryAtOpen?.id ||
+            wanted.name !== categoryAtOpen?.name)
+        ) {
+          let category =
+            (wanted.id &&
+              old.categories.find(
+                (item) =>
+                  item.id === wanted.id ||
+                  item.id === old.categoryIds?.[wanted.id],
+              )) ||
+            findCategory(old, wanted.name);
+          if (!category) {
+            if (wanted.name.length > 60)
+              throw Error("Category names can be up to 60 characters.");
+            const preset = categoryPresets.find(
+              (item) => item.name.toLowerCase() === wanted.name.toLowerCase(),
+            );
+            category = {
+              id: randomUUID(),
+              name: wanted.name,
+              color: wanted.color ?? preset?.color ?? nextColor(old),
+              description: preset?.description ?? null,
+              created_at,
+            };
+            next = apply(next, 0, category);
+          }
+          fields.category_id = category.id;
         }
-        fields.category_id = category.id;
-      }
-
-      return original
-        ? Object.keys(fields).length
-          ? apply(next, 1, { id, ...fields })
-          : next
-        : apply(next, 1, { id, ...fields, status: "active", created_at });
-    });
-    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    sync();
-    if (original && router.canGoBack()) router.back();
-    else router.replace({ pathname: "/prayer", params: { id } });
+        next = original
+          ? Object.keys(fields).length
+            ? apply(next, 1, { id, ...fields })
+            : next
+          : apply(next, 1, { id, ...fields, status: "active", created_at });
+        const pins = next.prayerQueue?.pinned || [];
+        const isPinned = pins.includes(id);
+        if (pinned !== isPinned)
+          next = {
+            ...next,
+            prayerQueue: {
+              ...next.prayerQueue,
+              pinned: pinned ? [...pins, id] : pins.filter((pin) => pin !== id),
+            },
+          };
+        return next;
+      });
+      haptic.success();
+      sync();
+      closeSheet();
+      if (!original)
+        toast.show({
+          message: "Added to your prayers",
+          icon: "check",
+          action: {
+            label: "View",
+            onPress: () =>
+              router.push({
+                pathname: "/(book)/(requests)/prayer",
+                params: { id },
+              }),
+          },
+        });
+      else toast.show({ message: "Changes saved", icon: "check" });
+    } catch (e) {
+      setError(e.message || String(e));
+      haptic.error();
+      setBusy(false);
+    }
   }
 
   return (
-    <FormSheet title={original ? "Edit request" : "New request"} busy={busy}>
+    <FormSheet
+      title={original ? "Edit request" : "New request"}
+      onSave={save}
+      saveDisabled={!title.trim() || (custom && !customName.trim())}
+      busy={busy}
+    >
       <Field
-        label="Prayer request"
+        large
+        autoFocus={!original}
         placeholder="What are you praying for?"
+        accessibilityLabel="Prayer request"
         value={title}
-        onChangeText={setTitle}
+        onChangeText={(value) => {
+          setTitle(value);
+          if (error) setError("");
+        }}
         maxLength={Math.max(120, original?.title.length ?? 0)}
+        showCount
+        returnKeyType="next"
+        error={error}
+        testID="request-title"
       />
       <Field
-        label="Details (optional)"
+        label="Details"
         multiline
+        placeholder="Who, what, and what you’re hoping for (optional)"
         value={details}
         onChangeText={setDetails}
         maxLength={Math.max(2000, original?.details?.length ?? 0)}
+        showCount
       />
-      <View style={{ gap: 6 }}>
-        <T style={{ fontWeight: "600", color: c.text }}>Category</T>
-        <View style={s.wrap}>
-          {options.map((item) => (
-            <Button
-              key={item.id ?? item.name}
-              quiet
-              selected={!customCategory && (name || "Personal").toLowerCase() === item.name.toLowerCase()}
-              onPress={() => {
-                void Haptics.selectionAsync().catch(() => {});
-                setCustomCategory(false);
-                setName(item.name);
-                setCategoryId(item.id);
-              }}
-            >
-              {item.name}
-            </Button>
-          ))}
-          <Button quiet selected={customCategory} onPress={() => {
-            if (customCategory) return;
-            void Haptics.selectionAsync().catch(() => {});
-            setCustomCategory(true);
-            setName("");
-            setCategoryId(undefined);
-          }}>
-            New category
-          </Button>
+      <View style={{ gap: space.sm }}>
+        <FormLabel>Category</FormLabel>
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: space.sm }}>
+          {options.map((item) => {
+            const selected =
+              !custom &&
+              !!choice &&
+              choice.name.toLowerCase() === item.name.toLowerCase();
+            return (
+              <Chip
+                key={item.id ?? item.name}
+                size="lg"
+                dot={item.color}
+                selected={selected}
+                onPress={() => {
+                  setCustom(false);
+                  setChoice(selected ? null : item);
+                }}
+              >
+                {item.name}
+              </Chip>
+            );
+          })}
+          <Chip
+            size="lg"
+            icon="add"
+            selected={custom}
+            onPress={() => setCustom((value) => !value)}
+            label="New category"
+          >
+            New
+          </Chip>
         </View>
-        {customCategory && (
-          <Field
-            label="New category name"
-            autoFocus
-            placeholder="Category name"
-            value={name}
-            onChangeText={setName}
-            maxLength={60}
-          />
+        {custom && (
+          <Animated.View entering={FadeIn.duration(180)}>
+            <Field
+              autoFocus
+              placeholder="Name your category"
+              accessibilityLabel="New category name"
+              value={customName}
+              onChangeText={setCustomName}
+              maxLength={60}
+            />
+          </Animated.View>
+        )}
+        {!choice && !custom && !original && (
+          <Text variant="caption" color="subtle">
+            Leave it blank to keep it under Personal.
+          </Text>
         )}
       </View>
-      {error}
-      <Button disabled={busy || !title.trim() || (customCategory && !name.trim())} onPress={() => act(save)}>
-        {original ? "Save changes" : "Save request"}
-      </Button>
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: space.md,
+          paddingVertical: space.sm,
+          borderTopWidth: 1,
+          borderTopColor: colors.divider,
+          paddingTop: space.lg,
+        }}
+      >
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text variant="bodyStrong">Keep at the top of Today</Text>
+          <Text variant="caption" color="muted">
+            Pinned requests come first in your daily list.
+          </Text>
+        </View>
+        <Toggle label="Pin to Today" value={pinned} onChange={setPinned} />
+      </View>
     </FormSheet>
   );
 }
