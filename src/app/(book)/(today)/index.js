@@ -1,283 +1,426 @@
-import React, { useEffect, useState } from "react";
-import { AppState, View, Pressable } from "react-native";
-import { randomUUID } from "expo-crypto";
+import React, { useState } from "react";
+import { View } from "react-native";
+import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
+import { sectionLayout } from "../../../motion/layout";
 import { router } from "expo-router";
-import { Frame, useAction } from "../../../frame";
 import { usePrayer } from "../../../context";
-import { T, serif, Button, useUI } from "../../../ui";
-import { day, recordPrayer } from "../../../book";
-import { prayerQueueReason, selectPrayerQueue } from "../../../prayer-queue";
+import { usePrefs } from "../../../prefs";
+import { usePrayerActions } from "../../../actions";
+import { selectPrayerQueue } from "../../../prayer-queue";
+import { useInsights, useToday } from "../../../habits/use-insights";
+import { verseOfDay } from "../../../habits/verses";
+import { categoryColor } from "../../../categories";
+import { greeting, lastPrayedLabel, longDate, plural } from "../../../format";
+import { PrayerConfetti } from "../../../prayer-confetti";
+import { radius, space } from "../../../design/tokens";
+import { useAppTheme } from "../../../theme";
+import { Screen } from "../../../components/Screen";
+import { Text } from "../../../components/Text";
+import { Button } from "../../../components/Button";
+import { HeaderButton } from "../../../components/HeaderButton";
+import { SectionHeader } from "../../../components/SectionHeader";
+import { ProgressRing } from "../../../components/ProgressRing";
+import { RequestRow, RowGroup } from "../../../components/RequestRow";
+import { StreakChip, VerseCard, WeekStrip } from "../../../components/Habit";
+import { TodayCard } from "../../../components/TodayCard";
+import { TodaySkeleton } from "../../../components/Skeleton";
+import { ArchMark } from "../../../components/ArchMark";
+import { PressableScale } from "../../../components/PressableScale";
+import { useShareCard } from "../../../components/ShareCard";
+import {
+  WeekReflection,
+  lastWeekSummary,
+  shouldReflect,
+} from "../../../components/WeekReflection";
+import { weekStart } from "../../../habits/streak";
 
 function openPrayer(id) {
   router.push({ pathname: "/(book)/(today)/prayer", params: { id } });
 }
 
+export function queueReason(entry, today) {
+  const recency = lastPrayedLabel(entry.lastPrayed, today);
+  return entry.pinned ? `Pinned · ${recency}` : recency;
+}
+
 export default function Today() {
-  const [celebration, setCelebration] = useState(0);
-  const { c, s } = useUI();
-  const { book, edit, sync, status } = usePrayer();
-  const { act, busy, error } = useAction();
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    function refreshDate() {
-      const date = new Date();
-      setNow((previous) => (day(previous) === day(date) ? previous : date));
-    }
-    const timer = setInterval(refreshDate, 30000);
-    const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active") refreshDate();
-    });
-    return () => {
-      clearInterval(timer);
-      subscription.remove();
-    };
-  }, []);
-  const today = day(now);
-  const days = Array.from({ length: 7 }, (_, i) => {
-    const date = new Date(now);
-    date.setDate(now.getDate() - 6 + i);
-    return date;
-  });
-  const queue = book && selectPrayerQueue(book, today);
-  const [current, ...upcoming] = queue?.suggestions || [];
-  const focus = current?.request;
-  const category = book?.categories.find(
-    (item) => item.id === focus?.category_id,
+  const { colors } = useAppTheme();
+  const { book, status, session } = usePrayer();
+  const syncPending = !!session && status.startsWith("Sync pending");
+  const { prefs, update } = usePrefs();
+  const actions = usePrayerActions();
+  const today = useToday();
+  const insights = useInsights(book, today, prefs.weeklyGoal);
+  const [celebration, setCelebration] = useState(
+    /** @type {{ id: string, request: any, origin: any } | null} */ (null),
   );
-  const dates = new Set(book?.logs.map((l) => l.prayed_on));
+  const [burst, setBurst] = useState(0);
+  const card = useShareCard();
+  const [confettiOrigin, setConfettiOrigin] = useState(null);
 
-  const daysPrayed = days.filter((date) => dates.has(day(date))).length;
+  const queue = book && selectPrayerQueue(book, today);
+  const entries = queue?.suggestions ?? [];
+  const current = celebration
+    ? { request: celebration.request, pinned: false, lastPrayed: today }
+    : entries[0];
+  const upcoming = (celebration ? entries : entries.slice(1))
+    .filter((entry) => entry.request.id !== celebration?.id)
+    .slice(0, 4);
+  const prayedCount = insights?.prayedToday.size ?? 0;
+  const activeCount = queue?.activeCount ?? 0;
+  const dailyTotal = Math.max(activeCount, prayedCount);
+  const position = Math.min(dailyTotal, prayedCount + 1);
 
-  function markPrayed() {
-    return act(async () => {
-      const prayedAt = new Date();
-      let recorded = false;
-      await edit((old) => {
-        const next = recordPrayer(old, focus.id, prayedAt, randomUUID);
-        recorded = next !== old;
-        return next;
-      });
-      if (recorded) setCelebration((previous) => previous + 1);
-      sync();
-    });
-  }
-
-  function skipToday() {
-    return act(() =>
-      edit((old) => {
-        const preferences = old.prayerQueue;
-        const skipped =
-          preferences?.skippedOn === today ? preferences.skipped || [] : [];
-        return {
-          ...old,
-          prayerQueue: {
-            ...preferences,
-            skippedOn: today,
-            skipped: [...new Set([...skipped, focus.id])],
-          },
-        };
-      }),
+  async function prayed(entry, origin) {
+    const request = entry.request;
+    setCelebration({ id: request.id, request, origin });
+    setBurst((value) => value + 1);
+    const recorded = await actions.markPrayed(request);
+    if (!recorded) {
+      setCelebration(null);
+      return;
+    }
+    setTimeout(
+      () =>
+        setCelebration((value) => (value?.id === request.id ? null : value)),
+      1150,
     );
   }
 
-  function showSkipped() {
-    return act(() =>
-      edit((old) => ({
-        ...old,
-        prayerQueue: { ...old.prayerQueue, skipped: [] },
-      })),
-    );
+  async function swipedPrayed(entry, origin) {
+    update((p) => ({ hints: { ...p.hints, cardSwipe: true } }));
+    setBurst((value) => value + 1);
+    setCelebration(null);
+    setConfettiOrigin(origin);
+    await actions.markPrayed(entry.request);
   }
 
+  const origin = celebration?.origin ?? confettiOrigin;
+
+  const scripture = (id) => {
+    const rows = (book?.scriptures ?? []).filter(
+      (item) => item.request_id === id,
+    );
+    rows.sort((a, b) => b.created_at.localeCompare(a.created_at));
+    return rows[0]
+      ? { text: rows[0].content, reference: rows[0].reference }
+      : null;
+  };
+  const categoryOf = (request) => {
+    const found = book?.categories.find(
+      (item) => item.id === request.category_id,
+    );
+    return found && { ...found, color: categoryColor(found.color) };
+  };
+
+  const name = prefs.name?.trim();
   return (
-    <Frame
-      tab="Today"
-      celebration={celebration}
-      bottomAction={
-        book ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="New request"
+    <Screen
+      title={name ? `${greeting()}, ${name}` : greeting()}
+      overline={longDate()}
+      titleAccessory={
+        insights && (
+          <StreakChip
+            count={insights.streak.count}
+            todayDone={insights.streak.todayDone}
+            onPress={() => router.navigate("/(book)/(journey)/journey")}
+          />
+        )
+      }
+      subtitle={
+        queue && dailyTotal > 0 ? (
+          <DailyProgress
+            prayed={prayedCount}
+            total={dailyTotal}
+            waiting={queue.queuedCount}
+          />
+        ) : undefined
+      }
+      headerRight={
+        <>
+          {syncPending && (
+            <HeaderButton
+              icon="cloudOff"
+              label="Changes waiting to sync. Opens settings."
+              color="subtle"
+              onPress={() => router.navigate("/settings")}
+            />
+          )}
+          <HeaderButton
+            icon="add"
+            label="New request"
             onPress={() => router.push("/new")}
-            style={({ pressed }) => ({
-              width: 48,
-              height: 48,
-              borderRadius: 24,
-              alignItems: "center",
-              justifyContent: "center",
-              backgroundColor: c.accent,
-              opacity: pressed ? 0.84 : 1,
-            })}
-          >
-            <T
-              allowFontScaling={false}
-              style={{ color: c.onAccent, fontSize: 29, lineHeight: 34 }}
-            >
-              +
-            </T>
-          </Pressable>
-        ) : null
+            testID="today-new"
+          />
+        </>
+      }
+      overlay={
+        <>
+          {card.element}
+          {burst > 0 && (
+            <PrayerConfetti
+              key={burst}
+              origin={origin ?? undefined}
+              medallion={!celebration}
+            />
+          )}
+        </>
       }
     >
-      <View style={{ gap: 4 }}>
-        <T style={s.kicker}>
-          {now
-            .toLocaleDateString(undefined, {
-              weekday: "long",
-              month: "long",
-              day: "numeric",
+      {book && shouldReflect(book, today, prefs.reflectionSeenWeek) && (
+        <WeekReflection
+          summary={lastWeekSummary(book, today)}
+          goal={prefs.weeklyGoal}
+          onClose={() => update({ reflectionSeenWeek: weekStart(today) })}
+        />
+      )}
+      {!book ? (
+        status ? (
+          <Text color="muted">{status}</Text>
+        ) : (
+          <TodaySkeleton />
+        )
+      ) : current ? (
+        <TodayCard
+          key={current.request.id}
+          request={current.request}
+          category={categoryOf(current.request)}
+          reason={celebration ? "Prayed today" : queueReason(current, today)}
+          pinned={current.pinned}
+          scripture={scripture(current.request.id)}
+          position={celebration ? prayedCount : position}
+          total={dailyTotal}
+          behind={Math.min(2, upcoming.length)}
+          celebrating={!!celebration}
+          showHint={!prefs.hints.cardSwipe}
+          onPray={() =>
+            router.push({
+              pathname: "/pray",
+              params: { id: current.request.id },
             })
-            .toUpperCase()}
-        </T>
-        <T accessibilityRole="header" style={s.title}>
-          Today’s prayers
-        </T>
-        {queue && (queue.queuedCount > 0 || queue.hasSkipped) && (
-          <T accessibilityLiveRegion="polite">
-            {queue.prayedCount > 0
-              ? `You’ve prayed for ${queue.prayedCount} ${queue.prayedCount === 1 ? "request" : "requests"} today · ${queue.queuedCount} in your queue`
-              : `${queue.queuedCount} ${queue.queuedCount === 1 ? "request" : "requests"} in your queue`}
-          </T>
-        )}
-      </View>
-      {!book && <T>{status || "Opening your prayer book…"}</T>}
-      {book && (
-        <View style={s.card}>
-          {focus && (
-            <T style={[s.kicker, { color: c.featuredAccent }]}>
-              {(category?.name || "Prayer").toUpperCase()}
-            </T>
-          )}
-          <T
-            style={{
-              fontFamily: serif,
-              fontSize: 33,
-              lineHeight: 40,
-              color: c.onFeatured,
-            }}
-          >
-            {focus?.title ||
-              (queue.hasSkipped
-                ? "All remaining prayers skipped"
-                : queue.activeCount > 0
-                  ? `You prayed for ${queue.activeCount === 1 ? "your active request" : `all ${queue.activeCount} active requests`} today.`
-                  : "What’s on your heart?")}
-          </T>
-          {focus ? (
-            <>
-              <T style={{ color: c.featuredAccent }}>
-                {prayerQueueReason(current)}
-              </T>
-              {!!focus.details && (
-                <T numberOfLines={3} style={{ color: c.featuredMuted }}>
-                  {focus.details}
-                </T>
-              )}
-              <Button disabled={busy} onPress={markPrayed} featured>
-                Mark as prayed
-              </Button>
-              <View style={s.wrap}>
-                <Button quiet onPress={() => openPrayer(focus.id)}>
-                  Open prayer
-                </Button>
-                <Button quiet disabled={busy} onPress={skipToday}>
-                  Skip for today
-                </Button>
-              </View>
-            </>
-          ) : queue.hasSkipped ? (
-            <Button disabled={busy} onPress={showSkipped} featured>
-              Show skipped prayers
-            </Button>
-          ) : (
-            <Button onPress={() => router.push("/new")} featured>
-              {book.requests.length
-                ? "Add a request"
-                : "Add your first request"}
-            </Button>
-          )}
-        </View>
+          }
+          onPrayed={(at) => prayed(current, at)}
+          onSwipePrayed={(at) => swipedPrayed(current, at)}
+          onSkip={() => actions.skip(current.request, today)}
+          onOpen={() => openPrayer(current.request.id)}
+        />
+      ) : queue.hasSkipped ? (
+        <FinishedCard
+          title="The rest are skipped for today"
+          body="They’ll be back in your list tomorrow."
+          action="Show skipped prayers"
+          onAction={() => actions.showSkipped()}
+        />
+      ) : activeCount > 0 ? (
+        <FinishedCard
+          title="You’ve prayed through today’s list"
+          body={`${plural(prayedCount, "prayer")} today. Rest in that.`}
+          action="Pray again"
+          icon="pray"
+          onAction={() => router.push("/pray")}
+          secondary="Add a request"
+          onSecondary={() => router.push("/new")}
+        />
+      ) : (
+        <WelcomeCard hasAnswered={book.requests.length > 0} />
       )}
-      {error}
+
       {upcoming.length > 0 && (
-        <View style={{ gap: 8 }}>
-          <T accessibilityRole="header" style={s.heading}>
-            Up next
-          </T>
-          {upcoming.map((entry) => (
-            <Pressable
-              key={entry.request.id}
-              accessibilityRole="button"
-              onPress={() => openPrayer(entry.request.id)}
-              style={({ pressed }) => ({
-                backgroundColor: pressed ? c.selection : c.surface,
-                borderColor: c.divider,
-                borderWidth: 1,
-                borderRadius: 12,
-                paddingHorizontal: 16,
-                paddingVertical: 10,
-              })}
-            >
-              <T numberOfLines={2} style={{ color: c.text, fontWeight: "600" }}>
-                {entry.request.title}
-              </T>
-              <T style={{ fontSize: 14 }}>{prayerQueueReason(entry)}</T>
-            </Pressable>
-          ))}
-        </View>
-      )}
-      {book && (book.requests.length > 0 || dates.size > 0) && (
-        <View style={{ gap: 12 }}>
-          <T accessibilityRole="header" style={s.heading}>Your rhythm</T>
-          <T>
-            {daysPrayed
-              ? `You prayed on ${daysPrayed} of the last 7 days.`
-              : "Your last 7 days"}
-          </T>
-          <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
-            {days.map((date) => {
-              const key = day(date),
-                yes = dates.has(key);
+        <Animated.View layout={sectionLayout} style={{ gap: space.sm }}>
+          <SectionHeader
+            title="Up next"
+            action="See all"
+            onAction={() => router.navigate("/(book)/(requests)/requests")}
+          />
+          <RowGroup>
+            {upcoming.map((entry, index) => {
+              const category = categoryOf(entry.request);
               return (
-                <View
-                  key={key}
-                  accessible
-                  accessibilityLabel={
-                    date.toDateString() +
-                    (yes ? ", prayed" : ", no prayer logged")
-                  }
-                  style={{ alignItems: "center", gap: 6, flex: 1 }}
-                >
-                  <T style={{ fontSize: 13 }}>
-                    {date.toLocaleDateString(undefined, { weekday: "narrow" })}
-                  </T>
-                  <View
-                    style={{
-                      width: 28,
-                      minHeight: 28,
-                      borderRadius: 14,
-                      alignItems: "center",
-                      justifyContent: "center",
-                      backgroundColor: yes ? c.accent : "transparent",
-                      borderColor: key === today ? c.accent : "transparent",
-                      borderWidth: 1,
-                    }}
-                  >
-                    <T
-                      style={{ color: yes ? c.onAccent : c.muted, fontSize: 13 }}
-                    >
-                      {yes ? "✓" : date.getDate()}
-                    </T>
-                  </View>
-                </View>
+                <RequestRow
+                  key={entry.request.id}
+                  index={index}
+                  divider={index > 0}
+                  request={entry.request}
+                  color={category?.color}
+                  meta={queueReason(entry, today)}
+                  pinned={entry.pinned}
+                  onPress={() => openPrayer(entry.request.id)}
+                  onPrayed={() => actions.markPrayed(entry.request)}
+                  onPin={() => actions.togglePin(entry.request, entry.pinned)}
+                />
               );
             })}
-          </View>
-          <Button quiet onPress={() => router.push("/progress")}>
-            View progress
-          </Button>
-        </View>
+          </RowGroup>
+        </Animated.View>
       )}
-    </Frame>
+
+      {insights && book.requests.length > 0 && (
+        <Animated.View layout={sectionLayout} entering={FadeIn.duration(300)}>
+          <PressableScale
+            onPress={() => router.navigate("/(book)/(journey)/journey")}
+            haptic="tap"
+            scaleTo={0.985}
+            accessibilityLabel={`This week, ${insights.week.count} of ${insights.week.goal} days prayed. Opens your journey.`}
+            style={{
+              backgroundColor: colors.surface,
+              borderRadius: radius.lg,
+              borderCurve: "continuous",
+              borderWidth: 1,
+              borderColor: colors.divider,
+              padding: space.xl,
+              gap: space.lg,
+            }}
+          >
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+              }}
+            >
+              <View style={{ gap: 2, flex: 1 }}>
+                <Text variant="headline">This week</Text>
+                <Text variant="caption" color="muted">
+                  {insights.week.met
+                    ? `Goal reached · ${insights.week.count} of 7 days`
+                    : `${insights.week.count} of ${insights.week.goal} days toward your goal`}
+                </Text>
+              </View>
+              <ProgressRing
+                value={insights.week.count / insights.week.goal}
+                size={40}
+                stroke={4}
+              >
+                <Text variant="captionStrong" style={{ fontSize: 12 }}>
+                  {insights.week.count}
+                </Text>
+              </ProgressRing>
+            </View>
+            <WeekStrip days={insights.week.days} />
+          </PressableScale>
+        </Animated.View>
+      )}
+
+      {book && (
+        <Animated.View
+          entering={FadeInDown.duration(360).delay(120)}
+          layout={sectionLayout}
+        >
+          <VerseCard verse={verseOfDay(today)} onShare={card.share} />
+        </Animated.View>
+      )}
+    </Screen>
+  );
+}
+
+function DailyProgress({ prayed, total, waiting }) {
+  return (
+    <View
+      accessible
+      accessibilityLabel={`${prayed} of ${total} prayed today${waiting ? `, ${waiting} waiting` : ""}`}
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: space.sm,
+        marginTop: space.xs,
+      }}
+    >
+      <ProgressRing value={total ? prayed / total : 0} size={22} stroke={3} />
+      <Text variant="callout" color="muted">
+        {prayed} of {total} prayed today
+        {waiting > 0 && prayed > 0 ? ` · ${waiting} waiting` : ""}
+      </Text>
+    </View>
+  );
+}
+
+function FinishedCard({
+  title,
+  body,
+  action,
+  onAction,
+  icon = undefined,
+  secondary = undefined,
+  onSecondary = undefined,
+}) {
+  const { colors } = useAppTheme();
+  return (
+    <Animated.View
+      entering={FadeIn.duration(420)}
+      style={{
+        backgroundColor: colors.featured,
+        borderRadius: radius.xl,
+        borderCurve: "continuous",
+        padding: space.xxl,
+        gap: space.md,
+        alignItems: "center",
+      }}
+    >
+      <ArchMark size={84} draw glow />
+      <Text variant="title" color="onFeatured" align="center">
+        {title}
+      </Text>
+      <Text variant="callout" color="featuredMuted" align="center">
+        {body}
+      </Text>
+      <View
+        style={{
+          flexDirection: "row",
+          gap: space.sm,
+          marginTop: space.sm,
+          flexWrap: "wrap",
+          justifyContent: "center",
+        }}
+      >
+        <Button variant="featured" icon={icon} onPress={onAction} size="md">
+          {action}
+        </Button>
+        {!!secondary && (
+          <Button
+            variant="onFeatured"
+            icon="add"
+            onPress={onSecondary}
+            size="md"
+          >
+            {secondary}
+          </Button>
+        )}
+      </View>
+    </Animated.View>
+  );
+}
+
+function WelcomeCard({ hasAnswered }) {
+  const { colors } = useAppTheme();
+  return (
+    <Animated.View
+      entering={FadeIn.duration(420)}
+      style={{
+        backgroundColor: colors.featured,
+        borderRadius: radius.xl,
+        borderCurve: "continuous",
+        padding: space.xxl,
+        gap: space.lg,
+      }}
+    >
+      <ArchMark size={64} draw glow />
+      <Text variant="title" color="onFeatured">
+        What’s on your heart?
+      </Text>
+      <Text variant="callout" color="featuredMuted">
+        {hasAnswered
+          ? "Every active request is answered or archived. Add what you’re carrying now."
+          : "Add a person, a need or a hope. Each day, your list brings one to the top so nothing is forgotten."}
+      </Text>
+      <Button
+        variant="featured"
+        icon="add"
+        onPress={() => router.push("/new")}
+        block
+        testID="today-add-first"
+      >
+        {hasAnswered ? "Add a request" : "Add your first request"}
+      </Button>
+    </Animated.View>
   );
 }

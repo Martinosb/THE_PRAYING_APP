@@ -15,39 +15,46 @@ appId: ${APP_ID}
       - tapOn:
           text: "Close"
           optional: true
+- runFlow: helpers/onboarding.yaml
 - extendedWaitUntil:
     visible: "Add your first request"
     timeout: 20000
-- tapOn: "Add your first request"
+- tapOn:
+    id: "today-add-first"
 - runFlow:
     file: helpers/add-request.yaml
     env:
       TITLE: "Peace at home"
-- tapOn: "Back"
-- assertVisible: "Peace at home"
-- tapOn: "Requests"
-- tapOn: ".*New request"
+      PIN: "no"
+- tapOn:
+    id: "today-new"
 - runFlow:
     file: helpers/add-request.yaml
     env:
       TITLE: "Exam preparation"
-- tapOn: "Pin to Today"
-- assertVisible: "Unpin from Today"
-- tapOn: "Back"
-- tapOn: "Today"
-- assertVisible: "Pinned.*"
+      PIN: "yes"
+# The pinned request comes first.
 - assertVisible: "Exam preparation"
+- assertVisible: "Pinned.*"
 - takeScreenshot: queue-pinned
 - tapOn: "Skip for today"
-- assertNotVisible: "Exam preparation"
-- assertVisible: "Peace at home"
-- tapOn: "Prayed"
-- assertVisible: "All remaining prayers skipped"
+- extendedWaitUntil:
+    visible: "Peace at home"
+    timeout: 5000
+- tapOn:
+    id: "today-prayed"
+- extendedWaitUntil:
+    visible: "The rest are skipped for today"
+    timeout: 5000
+- runFlow: helpers/dismiss-celebration.yaml
 - takeScreenshot: queue-skipped
 - tapOn: "Show skipped prayers"
 - assertVisible: "Exam preparation"
-- tapOn: "Prayed"
-- assertVisible: "You’ve prayed for every active request today"
+- tapOn:
+    id: "today-prayed"
+- extendedWaitUntil:
+    visible: "You’ve prayed through today’s list"
+    timeout: 5000
 - stopApp
 - launchApp
 - runFlow:
@@ -55,7 +62,8 @@ appId: ${APP_ID}
       true: ${APP_ID == 'host.exp.exponent'}
     commands:
       - tapOn: "The Praying App"
+- runFlow: helpers/dismiss-celebration.yaml
 - extendedWaitUntil:
-    visible: "You’ve prayed for every active request today"
+    visible: "You’ve prayed through today’s list"
     timeout: 20000
 - takeScreenshot: queue-persisted

@@ -1,18 +1,21 @@
 import React from "react";
 import { NativeTabs } from "expo-router/native-tabs";
-import { useUI } from "./ui";
+import { useAppTheme } from "./theme";
 
 export default function BookNavigation() {
-  const { c, scheme } = useUI();
+  const { colors, scheme } = useAppTheme();
   return (
     <NativeTabs
-      tintColor={c.accent}
-      iconColor={{ default: c.muted, selected: c.accent }}
+      tintColor={colors.accent}
+      iconColor={{ default: colors.subtle, selected: colors.accent }}
       labelStyle={{
-        default: { color: c.muted },
-        selected: { color: c.accent },
+        default: { color: colors.subtle },
+        selected: { color: colors.accent },
       }}
-      backgroundColor={c.surface}
+      backgroundColor={colors.surface}
+      indicatorColor={colors.selection}
+      rippleColor={colors.pressed}
+      labelVisibilityMode="labeled"
       blurEffect={
         scheme === "dark"
           ? "systemChromeMaterialDark"
@@ -23,17 +26,29 @@ export default function BookNavigation() {
       <NativeTabs.Trigger name="(today)">
         <NativeTabs.Trigger.Icon
           sf={{ default: "sun.horizon", selected: "sun.horizon.fill" }}
+          md="wb_twilight"
         />
         <NativeTabs.Trigger.Label>Today</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="(requests)">
         <NativeTabs.Trigger.Icon
           sf={{ default: "book.closed", selected: "book.closed.fill" }}
+          md="menu_book"
         />
         <NativeTabs.Trigger.Label>Requests</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="(journey)">
+        <NativeTabs.Trigger.Icon
+          sf={{ default: "flame", selected: "flame.fill" }}
+          md="local_fire_department"
+        />
+        <NativeTabs.Trigger.Label>Journey</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
       <NativeTabs.Trigger name="settings">
-        <NativeTabs.Trigger.Icon sf="gearshape" />
+        <NativeTabs.Trigger.Icon
+          sf={{ default: "gearshape", selected: "gearshape.fill" }}
+          md="settings"
+        />
         <NativeTabs.Trigger.Label>Settings</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
     </NativeTabs>

@@ -1,433 +1,685 @@
-import React, { useRef, useState } from "react";
-import {
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  View,
-} from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import React, { useMemo, useState } from "react";
+import { ScrollView, Share, useWindowDimensions, View } from "react-native";
+import Animated, { FadeIn } from "react-native-reanimated";
 import { router, useLocalSearchParams } from "expo-router";
-import { randomUUID } from "expo-crypto";
 import { usePrayer } from "./context";
-import { apply, day, recordPrayer } from "./book";
-import { Frame, useAction } from "./frame";
-import { T, Button, serif, useUI } from "./ui";
-import { formatPrayerDate } from "./prayer-stats";
-export default function PrayerDetail({ tab }) {
-  const [celebration, setCelebration] = useState(0);
-  const [showActions, setShowActions] = useState(false);
-  const { c, s } = useUI();
-  const { id } = useLocalSearchParams(),
-    { book, edit, sync } = usePrayer(),
-    { act, error, busy } = useAction();
-  const r = book?.requests.find((item) => item.id === id);
-  if (!r)
+import { usePrayerActions } from "./actions";
+import { day } from "./book";
+import { categoryColor } from "./categories";
+import { confirmAction } from "./confirm";
+import {
+  clockLabel,
+  daysBetween,
+  plural,
+  relativeDay,
+  shortDate,
+} from "./format";
+import { localDate } from "./prayer-stats";
+import { useToday } from "./habits/use-insights";
+import { PrayerConfetti } from "./prayer-confetti";
+import { radius, space } from "./design/tokens";
+import { useAppTheme } from "./theme";
+import { Screen } from "./components/Screen";
+import { Text } from "./components/Text";
+import { Button } from "./components/Button";
+import { Icon } from "./components/Icon";
+import { IconButton } from "./components/IconButton";
+import { HeaderButton } from "./components/HeaderButton";
+import { SectionHeader } from "./components/SectionHeader";
+import { StatusBadge } from "./components/RequestRow";
+import { Menu } from "./components/Menu";
+import { EmptyState } from "./components/EmptyState";
+import { useShareCard } from "./components/ShareCard";
+
+export default function PrayerDetail() {
+  const { colors } = useAppTheme();
+  const { id } = useLocalSearchParams();
+  const { book } = usePrayer();
+  const actions = usePrayerActions();
+  const today = useToday();
+  const [menu, setMenu] = useState(false);
+  const [burst, setBurst] = useState(0);
+  const card = useShareCard();
+  const request = book?.requests.find((item) => item.id === id);
+
+  const logs = useMemo(
+    () =>
+      (book?.logs ?? [])
+        .filter((log) => log.request_id === id)
+        .sort(
+          (a, b) =>
+            b.prayed_on.localeCompare(a.prayed_on) ||
+            b.created_at.localeCompare(a.created_at),
+        ),
+    [book, id],
+  );
+  const scriptures = useMemo(
+    () =>
+      (book?.scriptures ?? [])
+        .filter((item) => item.request_id === id)
+        .sort(
+          (a, b) =>
+            a.position - b.position || a.created_at.localeCompare(b.created_at),
+        ),
+    [book, id],
+  );
+
+  if (!request)
     return (
-      <Frame tab={tab} back>
-        <T>{book ? "Request unavailable." : "Opening prayer…"}</T>
-      </Frame>
+      <Screen back title="">
+        {book ? (
+          <EmptyState
+            icon="book"
+            title="This request is no longer here"
+            body="It may have been deleted on another device."
+          />
+        ) : null}
+      </Screen>
     );
-  const logs = book.logs
-    .filter((l) => l.request_id === id)
-    .sort(
-      (a, b) =>
-        b.prayed_on.localeCompare(a.prayed_on) ||
-        b.created_at.localeCompare(a.created_at),
-    );
-  const today = day();
-  const prayed = logs.some((log) => log.prayed_on === today);
-  const active = r.status === "active";
-  const category = book.categories.find((item) => item.id === r.category_id);
-  const requestStatus =
-    r.status === "answered"
-      ? r.answered_at
-        ? "Answered " + formatPrayerDate(day(new Date(r.answered_at)))
-        : "Answered"
-      : r.status === "archived"
-        ? "Archived"
-        : null;
-  const pinned = book.prayerQueue?.pinned?.includes(id);
-  const scriptures = (book.scriptures ?? [])
-    .filter((item) => item.request_id === id)
-    .sort(
-      (a, b) =>
-        a.position - b.position || a.created_at.localeCompare(b.created_at),
-    );
-  function mark() {
-    return act(async () => {
-      const now = new Date();
-      let recorded = false;
-      await edit((old) => {
-        const next = recordPrayer(old, id, now, randomUUID);
-        recorded = next !== old;
-        return next;
-      });
-      if (recorded) setCelebration((previous) => previous + 1);
-      sync();
+
+  const active = request.status === "active";
+  const prayedToday = logs.some((log) => log.prayed_on === today);
+  // Only a one-tap prayer can be undone; notes and timed prayers stay.
+  const quickToday = logs.some(
+    (log) => log.prayed_on === today && !log.note && !log.duration_minutes,
+  );
+  const pinned = !!book.prayerQueue?.pinned?.includes(request.id);
+  const category = book.categories.find(
+    (item) => item.id === request.category_id,
+  );
+  const color = category ? categoryColor(category.color) : colors.outline;
+  const minutes = logs.reduce(
+    (sum, log) => sum + (log.duration_minutes > 0 ? log.duration_minutes : 0),
+    0,
+  );
+  const added = request.created_at?.slice(0, 10);
+  const carried = added
+    ? Math.max(
+        1,
+        daysBetween(added, request.answered_at?.slice(0, 10) ?? today) + 1,
+      )
+    : null;
+  const testimony = book.testimonies?.[request.id];
+
+  async function markPrayed() {
+    const recorded = await actions.markPrayed(request);
+    if (recorded) setBurst((value) => value + 1);
+  }
+
+  async function remove() {
+    const ok = await confirmAction({
+      title: "Delete this request?",
+      message: `“${request.title}” and its ${plural(logs.length, "logged prayer")} will be removed from every device. This can’t be undone.`,
+      confirm: "Delete",
+      destructive: true,
     });
+    if (!ok) return;
+    if (router.canGoBack()) router.back();
+    await actions.remove(request);
   }
-  function togglePin() {
-    return act(() =>
-      edit((old) => {
-        const preferences = old.prayerQueue;
-        const pins = preferences?.pinned || [];
-        return {
-          ...old,
-          prayerQueue: {
-            ...preferences,
-            pinned: pins.includes(id)
-              ? pins.filter((pin) => pin !== id)
-              : [...pins, id],
-          },
-        };
-      }),
-    );
-  }
-  function status(value) {
-    return act(async () => {
-      await edit((old) => {
-        if (!old.requests.some((item) => item.id === id))
-          throw Error("This request is unavailable.");
-        return apply(old, 1, {
-          id,
-          status: value,
-          answered_at: value === "answered" ? new Date().toISOString() : null,
-        });
-      });
-      sync();
-    });
-  }
-  const actions = [
+
+  /** @type {import("./components/Menu").MenuItem[]} */
+  const menuItems = [
     {
       label: "Edit request",
-      onPress: () => router.push({ pathname: "/new", params: { id } }),
+      icon: "edit",
+      onPress: () =>
+        router.push({ pathname: "/new", params: { id: request.id } }),
     },
     ...(active
       ? [
           {
             label: pinned ? "Unpin from Today" : "Pin to Today",
-            onPress: togglePin,
+            icon: "pin",
+            onPress: () => actions.togglePin(request, pinned),
           },
-          { label: "Mark as answered", onPress: () => status("answered") },
-          { label: "Archive request", onPress: () => status("archived") },
+          {
+            label: "Mark as answered",
+            icon: "answered",
+            onPress: () =>
+              router.push({
+                pathname: "/answered",
+                params: { id: request.id },
+              }),
+          },
+          {
+            label: "Archive",
+            icon: "archive",
+            onPress: () => actions.setStatus(request, "archived"),
+          },
         ]
-      : [{ label: "Return to active prayers", onPress: () => status("active") }]),
+      : [
+          {
+            label: "Return to active prayers",
+            icon: "restore",
+            onPress: () => actions.setStatus(request, "active"),
+          },
+        ]),
+    {
+      label: "Delete request",
+      icon: "delete",
+      destructive: true,
+      onPress: remove,
+    },
   ];
 
   return (
-    <Frame
-      tab={tab}
+    <Screen
       back
-      celebration={celebration}
-      headerAction={
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Request actions"
-          accessibilityState={{ disabled: busy, expanded: showActions }}
-          disabled={busy}
-          onPress={() => setShowActions(true)}
-          style={({ pressed }) => [
-            styles.more,
-            {
-              backgroundColor: pressed ? c.selection : c.surface,
-              borderColor: c.divider,
-            },
-          ]}
-        >
-          <T allowFontScaling={false} style={{ color: c.text, fontSize: 24 }}>
-            ⋯
-          </T>
-        </Pressable>
+      title={request.title}
+      largeTitle={false}
+      titleHandoff={90}
+      headerRight={
+        <HeaderButton
+          icon="more"
+          label="Request actions"
+          onPress={() => setMenu(true)}
+          accessibilityState={{ expanded: menu }}
+          testID="detail-more"
+        />
+      }
+      footer={
+        active ? (
+          <View
+            style={{
+              flexDirection: "row",
+              gap: space.sm,
+              paddingHorizontal: 20,
+              paddingTop: space.md,
+              paddingBottom: space.md,
+              borderTopWidth: 1,
+              borderTopColor: colors.divider,
+              backgroundColor: colors.canvas,
+            }}
+          >
+            <Button
+              icon="pray"
+              onPress={() =>
+                router.push({ pathname: "/pray", params: { id: request.id } })
+              }
+              style={{ flex: 1 }}
+            >
+              Pray now
+            </Button>
+            {prayedToday ? (
+              <Button
+                variant="secondary"
+                icon="check"
+                label={
+                  quickToday ? "Prayed today. Tap to undo." : "Prayed today"
+                }
+                disabled={!quickToday}
+                onPress={() => actions.undoPrayed(request, today)}
+                testID="detail-prayed-today"
+              >
+                Prayed
+              </Button>
+            ) : (
+              <Button
+                variant="secondary"
+                icon="check"
+                haptic={null}
+                onPress={markPrayed}
+                testID="detail-mark-prayed"
+              >
+                Mark prayed
+              </Button>
+            )}
+          </View>
+        ) : undefined
+      }
+      overlay={
+        <>
+          {card.element}
+          {burst > 0 && <PrayerConfetti key={burst} />}
+        </>
       }
     >
-      <View style={styles.introduction}>
-        <View style={s.wrap}>
-          <T style={s.kicker}>
-            {category?.name?.toUpperCase() || "UNCATEGORIZED"}
-          </T>
-          {active && pinned && <T style={s.kicker}>· PINNED</T>}
-        </View>
-        <T
-          selectable
-          accessibilityRole="header"
-          style={[s.title, styles.requestTitle]}
+      <Animated.View entering={FadeIn.duration(260)} style={{ gap: space.md }}>
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: space.sm,
+            flexWrap: "wrap",
+          }}
         >
-          {r.title}
-        </T>
-        {!!r.details && (
-          <T selectable style={styles.details}>{r.details}</T>
-        )}
-        {!!requestStatus && (
-          <View style={[styles.status, { backgroundColor: c.selection }]}>
-            <T style={{ color: c.text, fontWeight: "600" }}>{requestStatus}</T>
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 6,
+              paddingHorizontal: space.md,
+              paddingVertical: 5,
+              borderRadius: radius.pill,
+              backgroundColor: colors.selection,
+            }}
+          >
+            <View
+              style={{
+                width: 8,
+                height: 8,
+                borderRadius: 4,
+                backgroundColor: color,
+              }}
+            />
+            <Text variant="captionStrong" color="muted">
+              {category?.name ?? "Uncategorized"}
+            </Text>
           </View>
+          {!active && <StatusBadge status={request.status} />}
+          {active && pinned && (
+            <View
+              style={{ flexDirection: "row", alignItems: "center", gap: 4 }}
+            >
+              <Icon name="pin" size={13} color="gold" filled />
+              <Text variant="captionStrong" color="gold">
+                Pinned
+              </Text>
+            </View>
+          )}
+        </View>
+        <Text variant="display" selectable accessibilityRole="header">
+          {request.title}
+        </Text>
+        {!!request.details && (
+          <Text variant="bodyLarge" color="muted" selectable>
+            {request.details}
+          </Text>
+        )}
+        <View
+          style={{ flexDirection: "row", gap: space.sm, marginTop: space.xs }}
+        >
+          <Stat
+            value={logs.length}
+            label={logs.length === 1 ? "time prayed" : "times prayed"}
+          />
+          <Stat
+            value={minutes || "—"}
+            label={minutes === 1 ? "minute in prayer" : "minutes in prayer"}
+          />
+          <Stat
+            value={carried ?? "—"}
+            label={
+              request.status === "answered"
+                ? "days until answered"
+                : "days carried"
+            }
+          />
+        </View>
+      </Animated.View>
+
+      {request.status === "answered" && (
+        <TestimonyCard
+          request={request}
+          testimony={testimony}
+          logs={logs.length}
+          carried={carried}
+          today={today}
+          onEdit={() =>
+            router.push({ pathname: "/answered", params: { id: request.id } })
+          }
+          onShare={card.share}
+        />
+      )}
+
+      {active && (
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: space.md,
+            padding: space.lg,
+            borderRadius: radius.lg,
+            borderCurve: "continuous",
+            backgroundColor: colors.goldSoft,
+          }}
+        >
+          <Icon name="answered" size={22} color="gold" />
+          <Text variant="callout" style={{ flex: 1 }}>
+            Has God answered this prayer?
+          </Text>
+          <Button
+            variant="tertiary"
+            size="sm"
+            onPress={() =>
+              router.push({ pathname: "/answered", params: { id: request.id } })
+            }
+            testID="detail-answered"
+          >
+            Mark answered
+          </Button>
+        </View>
+      )}
+
+      <View style={{ gap: space.md }}>
+        <SectionHeader
+          title="Scripture & quotes"
+          action="Add"
+          actionIcon="add"
+          actionLabel="Add scripture or quote"
+          onAction={() =>
+            router.push({ pathname: "/scripture", params: { id: request.id } })
+          }
+        />
+        {scriptures.length ? (
+          <ScripturePager items={scriptures} />
+        ) : (
+          <Text variant="callout" color="muted">
+            Hold on to a promise while you pray. Add a verse or a quote that
+            speaks to this request.
+          </Text>
         )}
       </View>
 
-      {active &&
-        (prayed ? (
-          <View style={[styles.confirmation, { backgroundColor: c.selection }]}>
-            <T
-              accessibilityLiveRegion="polite"
-              style={{ color: c.text, fontWeight: "600" }}
-            >
-              ✓ Prayed today
-            </T>
-          </View>
-        ) : (
-          <Button disabled={busy} onPress={mark}>
-            Mark prayed today
-          </Button>
-        ))}
-      {error}
-
-      <DetailSection
-        title="Scriptures and quotes"
-        action="+ Add"
-        actionLabel="Add scripture or quote"
-        onPress={() => router.push({ pathname: "/scripture", params: { id } })}
-      >
-        {scriptures.length ? (
-          scriptures.map((item) => (
-            <View
-              key={item.id}
-              style={[
-                styles.quote,
-                { backgroundColor: c.surface, borderLeftColor: c.featuredAccent },
-              ]}
-            >
-              <T selectable style={[styles.quoteText, { color: c.text }]}>
-                {item.content}
-              </T>
-              {!!item.reference && (
-                <T selectable style={styles.reference}>{item.reference}</T>
-              )}
-            </View>
-          ))
-        ) : (
-          <T>No scriptures or quotes yet.</T>
-        )}
-      </DetailSection>
-
-      <DetailSection
-        title="Prayer history"
-        action="+ Log session"
-        actionLabel="Log a session"
-        onPress={() => router.push({ pathname: "/session", params: { id } })}
-      >
+      <View style={{ gap: space.md }}>
+        <SectionHeader
+          title="Prayer history"
+          action="Add note"
+          actionIcon="note"
+          actionLabel="Log a prayer with a note"
+          onAction={() =>
+            router.push({ pathname: "/session", params: { id: request.id } })
+          }
+        />
         {logs.length ? (
+          <Timeline logs={logs} today={today} />
+        ) : (
+          <Text variant="callout" color="muted">
+            Nothing logged yet. When you pray, it’s remembered here.
+          </Text>
+        )}
+      </View>
+
+      <Menu visible={menu} onClose={() => setMenu(false)} items={menuItems} />
+    </Screen>
+  );
+}
+
+function Stat({ value, label }) {
+  const { colors } = useAppTheme();
+  return (
+    <View
+      style={{
+        flex: 1,
+        padding: space.md,
+        borderRadius: radius.md,
+        borderCurve: "continuous",
+        backgroundColor: colors.surface,
+        borderWidth: 1,
+        borderColor: colors.divider,
+        gap: 2,
+      }}
+    >
+      <Text variant="headline" style={{ fontVariant: ["tabular-nums"] }}>
+        {value}
+      </Text>
+      <Text variant="caption" color="muted" numberOfLines={2}>
+        {label}
+      </Text>
+    </View>
+  );
+}
+
+function TestimonyCard({
+  request,
+  testimony,
+  logs,
+  carried,
+  today,
+  onEdit,
+  onShare,
+}) {
+  const { colors } = useAppTheme();
+  const answeredOn = request.answered_at?.slice(0, 10) ?? day();
+  const summary = `Prayed ${plural(logs, "time")}${carried ? ` over ${plural(carried, "day")}` : ""}`;
+  return (
+    <View
+      style={{
+        padding: space.xl,
+        gap: space.md,
+        borderRadius: radius.lg,
+        borderCurve: "continuous",
+        backgroundColor: colors.goldSoft,
+        borderWidth: 1,
+        borderColor: colors.goldBright,
+      }}
+    >
+      <View
+        style={{ flexDirection: "row", alignItems: "center", gap: space.sm }}
+      >
+        <Icon name="answered" size={18} color="gold" />
+        <Text variant="overline" color="gold" style={{ flex: 1 }}>
+          Answered {shortDate(answeredOn, today)}
+        </Text>
+        <IconButton
+          icon="share"
+          label="Share this testimony"
+          size={36}
+          color="gold"
+          onPress={() =>
+            onShare({
+              overline: `Answered ${shortDate(answeredOn, today)}`,
+              title: request.title,
+              body: testimony?.note || undefined,
+              footnote: summary,
+              text: `God answered my prayer: “${request.title}”.${testimony?.note ? `\n\n${testimony.note}` : ""}\n\n${summary}.`,
+            })
+          }
+        />
+      </View>
+      {testimony?.note ? (
+        <Text variant="scripture" selectable>
+          {testimony.note}
+        </Text>
+      ) : (
+        <Text variant="callout" color="muted">
+          How was it answered? Write it down so you can remember God’s
+          faithfulness.
+        </Text>
+      )}
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+        }}
+      >
+        <Text variant="captionStrong" color="muted">
+          {summary}
+        </Text>
+        <Button variant="tertiary" size="sm" onPress={onEdit}>
+          {testimony?.note ? "Edit" : "Add testimony"}
+        </Button>
+      </View>
+    </View>
+  );
+}
+
+function ScripturePager({ items }) {
+  const { colors } = useAppTheme();
+  const { width } = useWindowDimensions();
+  const cardWidth = Math.min(560, width - 40) - (items.length > 1 ? 36 : 0);
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      snapToInterval={cardWidth + space.md}
+      decelerationRate="fast"
+      style={{ marginHorizontal: -20 }}
+      contentContainerStyle={{ paddingHorizontal: 20, gap: space.md }}
+    >
+      {items.map((item) => (
+        <View
+          key={item.id}
+          style={{
+            width: cardWidth,
+            padding: space.xl,
+            gap: space.sm,
+            borderRadius: radius.lg,
+            borderCurve: "continuous",
+            backgroundColor: colors.surface,
+            borderWidth: 1,
+            borderColor: colors.divider,
+            borderLeftWidth: 3,
+            borderLeftColor: colors.goldBright,
+          }}
+        >
+          <Text variant="scripture" selectable>
+            {item.content}
+          </Text>
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+            }}
+          >
+            <Text variant="captionStrong" color="muted">
+              {item.reference || " "}
+            </Text>
+            <IconButton
+              icon="share"
+              label="Share"
+              size={34}
+              color="muted"
+              onPress={() =>
+                Share.share({
+                  message: item.reference
+                    ? `“${item.content}” — ${item.reference}`
+                    : item.content,
+                }).catch(() => {})
+              }
+            />
+          </View>
+        </View>
+      ))}
+    </ScrollView>
+  );
+}
+
+function Timeline({ logs, today }) {
+  const { colors } = useAppTheme();
+  const [expanded, setExpanded] = useState(false);
+  const shown = expanded ? logs : logs.slice(0, 6);
+  const months = [];
+  for (const log of shown) {
+    const key = log.prayed_on.slice(0, 7);
+    let month = months.at(-1);
+    if (!month || month.key !== key) {
+      month = {
+        key,
+        label: localDate(`${key}-01`).toLocaleDateString(undefined, {
+          month: "long",
+          year: "numeric",
+        }),
+        logs: [],
+      };
+      months.push(month);
+    }
+    month.logs.push(log);
+  }
+  return (
+    <View style={{ gap: space.lg }}>
+      {months.map((month) => (
+        <View key={month.key} style={{ gap: space.sm }}>
+          <Text variant="overline" color="subtle">
+            {month.label}
+          </Text>
           <View>
-            {logs.map((log, index) => {
-              const metadata = [
-                log.prayed_at && log.prayed_at.slice(0, 5),
-                log.duration_minutes && `${log.duration_minutes} min`,
+            {month.logs.map((log, index) => {
+              const rich = !!log.note || log.duration_minutes > 0;
+              const last = index === month.logs.length - 1;
+              const details = [
+                log.prayed_at && clockLabel(log.prayed_at.slice(0, 5)),
+                log.duration_minutes > 0 && `${log.duration_minutes} min`,
               ]
                 .filter(Boolean)
                 .join(" · ");
               return (
                 <View
                   key={log.id}
-                  style={[
-                    styles.historyRow,
-                    index > 0 && { borderTopWidth: 1, borderTopColor: c.divider },
-                  ]}
+                  style={{ flexDirection: "row", gap: space.md }}
                 >
-                  <View style={[s.wrap, styles.historyHeading]}>
-                    <T style={{ color: c.text, fontWeight: "600" }}>
-                      {log.prayed_on === today
-                        ? "Today"
-                        : formatPrayerDate(log.prayed_on)}
-                    </T>
-                    {!!metadata && <T style={styles.reference}>{metadata}</T>}
+                  <View style={{ width: 16, alignItems: "center" }}>
+                    <View
+                      style={{
+                        width: rich ? 12 : 8,
+                        height: rich ? 12 : 8,
+                        borderRadius: 6,
+                        marginTop: rich ? 5 : 7,
+                        backgroundColor: rich
+                          ? colors.goldBright
+                          : colors.strongOutline,
+                      }}
+                    />
+                    {!last && (
+                      <View
+                        style={{
+                          flex: 1,
+                          width: 1.5,
+                          backgroundColor: colors.divider,
+                          marginTop: 4,
+                        }}
+                      />
+                    )}
                   </View>
-                  {!!log.note && <T selectable>{log.note}</T>}
+                  <View
+                    style={{
+                      flex: 1,
+                      paddingBottom: last ? 0 : space.lg,
+                      gap: 4,
+                    }}
+                  >
+                    <View
+                      style={{
+                        flexDirection: "row",
+                        alignItems: "baseline",
+                        gap: space.sm,
+                        flexWrap: "wrap",
+                      }}
+                    >
+                      <Text variant="bodyStrong">
+                        {relativeDay(log.prayed_on, today)}
+                      </Text>
+                      {!!details && (
+                        <Text variant="caption" color="subtle">
+                          {details}
+                        </Text>
+                      )}
+                    </View>
+                    {!!log.note && (
+                      <View
+                        style={{
+                          padding: space.md,
+                          borderRadius: radius.md,
+                          backgroundColor: colors.surface,
+                          borderWidth: 1,
+                          borderColor: colors.divider,
+                        }}
+                      >
+                        <Text variant="callout" selectable>
+                          {log.note}
+                        </Text>
+                      </View>
+                    )}
+                  </View>
                 </View>
               );
             })}
           </View>
-        ) : (
-          <T>No prayers logged yet.</T>
-        )}
-      </DetailSection>
-
-      {showActions && (
-        <RequestActions actions={actions} onClose={() => setShowActions(false)} />
-      )}
-    </Frame>
-  );
-}
-
-function DetailSection({ title, action, actionLabel, onPress, children }) {
-  const { c, s } = useUI();
-  return (
-    <View style={[styles.section, { borderTopColor: c.divider }]}>
-      <View style={styles.sectionHeader}>
-        <T accessibilityRole="header" style={[s.heading, styles.sectionTitle]}>
-          {title}
-        </T>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={actionLabel}
-          onPress={onPress}
-          style={({ pressed }) => [
-            styles.sectionAction,
-            { backgroundColor: pressed ? c.selection : "transparent" },
-          ]}
+        </View>
+      ))}
+      {logs.length > 6 && (
+        <Button
+          variant="tertiary"
+          size="sm"
+          iconRight={expanded ? undefined : "chevronDown"}
+          onPress={() => setExpanded((value) => !value)}
         >
-          <T style={{ color: c.accent, fontWeight: "600" }}>{action}</T>
-        </Pressable>
-      </View>
-      {children}
+          {expanded ? "Show less" : `Show all ${logs.length}`}
+        </Button>
+      )}
     </View>
   );
 }
-
-function RequestActions({ actions, onClose }) {
-  const { c } = useUI();
-  const [visible, setVisible] = useState(true);
-  const pendingAction = useRef(null);
-
-  function finishClose() {
-    const action = pendingAction.current;
-    pendingAction.current = null;
-    onClose();
-    action?.();
-  }
-
-  function close(action = undefined) {
-    pendingAction.current = action;
-    if (Platform.OS === "ios") setVisible(false);
-    else finishClose();
-  }
-
-  return (
-    <Modal
-      transparent
-      visible={visible}
-      onRequestClose={() => close()}
-      onDismiss={Platform.OS === "ios" ? finishClose : undefined}
-      onAccessibilityEscape={() => close()}
-      animationType={Platform.OS === "ios" ? "fade" : "none"}
-    >
-      <SafeAreaView style={styles.menuOverlay}>
-        <Pressable
-          accessible={false}
-          onPress={() => close()}
-          style={StyleSheet.absoluteFill}
-        />
-        <View pointerEvents="box-none" style={styles.menuPosition}>
-          <View
-            accessibilityViewIsModal
-            style={[
-              styles.menu,
-              { backgroundColor: c.surface, borderColor: c.divider },
-            ]}
-          >
-            <ScrollView bounces={false}>
-              {actions.map(({ label, onPress }, index) => (
-                <Pressable
-                  key={label}
-                  accessibilityRole="button"
-                  onPress={() => close(onPress)}
-                  style={({ pressed }) => [
-                    styles.menuRow,
-                    index > 0 && { borderTopWidth: 1, borderTopColor: c.divider },
-                    { backgroundColor: pressed ? c.selection : c.surface },
-                  ]}
-                >
-                  <T style={{ color: c.text, fontWeight: "500" }}>{label}</T>
-                </Pressable>
-              ))}
-            </ScrollView>
-          </View>
-        </View>
-      </SafeAreaView>
-    </Modal>
-  );
-}
-
-const styles = StyleSheet.create({
-  more: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  introduction: { gap: 10, paddingBottom: 4 },
-  requestTitle: { fontSize: 38, lineHeight: 45 },
-  details: { fontSize: 17, lineHeight: 26 },
-  status: {
-    alignSelf: "flex-start",
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 10,
-  },
-  confirmation: {
-    minHeight: 48,
-    paddingVertical: 10,
-    paddingHorizontal: 15,
-    borderWidth: 1,
-    borderColor: "transparent",
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  section: { gap: 8, borderTopWidth: 1, paddingTop: 10 },
-  sectionHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    flexWrap: "wrap",
-    columnGap: 8,
-  },
-  sectionTitle: { maxWidth: "100%", fontSize: 25, lineHeight: 32 },
-  sectionAction: {
-    maxWidth: "100%",
-    minHeight: 48,
-    justifyContent: "center",
-    paddingHorizontal: 8,
-    borderRadius: 10,
-  },
-  quote: {
-    borderLeftWidth: 2,
-    borderRadius: 10,
-    borderCurve: "continuous",
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    gap: 6,
-  },
-  quoteText: { fontFamily: serif, fontSize: 19, lineHeight: 28 },
-  reference: { fontSize: 14, lineHeight: 21 },
-  historyRow: { paddingVertical: 10, gap: 4 },
-  historyHeading: { alignItems: "baseline" },
-  menuOverlay: { flex: 1, backgroundColor: "rgba(0, 0, 0, 0.18)" },
-  menuPosition: {
-    flex: 1,
-    alignSelf: "center",
-    alignItems: "flex-end",
-    width: "100%",
-    maxWidth: 650,
-    paddingHorizontal: 22,
-    paddingTop: 76,
-  },
-  menu: {
-    width: 250,
-    maxWidth: "100%",
-    maxHeight: "70%",
-    borderRadius: 16,
-    borderCurve: "continuous",
-    borderWidth: 1,
-    overflow: "hidden",
-    boxShadow: "0 8px 28px rgba(0, 0, 0, 0.12)",
-  },
-  menuRow: {
-    minHeight: 48,
-    justifyContent: "center",
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-  },
-});
