@@ -22,6 +22,10 @@ import { RequestRow, RowGroup } from "../../../components/RequestRow";
 import { EmptyState } from "../../../components/EmptyState";
 import { Menu } from "../../../components/Menu";
 import { Skeleton } from "../../../components/Skeleton";
+import { Button } from "../../../components/Button";
+import { useAI } from "../../../ai/use-ai";
+import { searchInput } from "../../../ai/payloads";
+import { AIConsent, AIErrorNote, AILabel } from "../../../ai/components";
 
 const statuses = ["active", "answered", "archived"];
 const sorts = [
@@ -48,6 +52,13 @@ export default function Requests() {
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState("");
   const search = useRef(null);
+  const ai = useAI();
+  const [meaning, setMeaning] = useState(
+    /** @type {{ query: string, ids: Set<string> | null, loading: boolean, error: string } | null} */ (
+      null
+    ),
+  );
+  const [consent, setConsent] = useState(false);
 
   const category = book?.categories.find(
     (item) =>
@@ -80,6 +91,37 @@ export default function Requests() {
   );
 
   const needle = query.trim().toLowerCase();
+  const current = meaning?.query === query.trim() ? meaning : null;
+  const related = current?.ids ?? null;
+  const inView = (item) =>
+    item.status === filter && (!category || item.category_id === category.id);
+
+  async function searchByMeaning() {
+    if (!ai.ready) {
+      setConsent(true);
+      return;
+    }
+    const wanted = query.trim();
+    const { ids, input } = searchInput(book.requests.filter(inView), wanted);
+    setMeaning({ query: wanted, ids: null, loading: true, error: "" });
+    try {
+      const { matches } = await ai.run("search", input);
+      setMeaning({
+        query: wanted,
+        ids: new Set(matches.map((index) => ids[index])),
+        loading: false,
+        error: "",
+      });
+    } catch (error) {
+      setMeaning({
+        query: wanted,
+        ids: null,
+        loading: false,
+        error: error.message || String(error),
+      });
+    }
+  }
+
   const scriptureText = useMemo(() => {
     const map = new Map();
     for (const item of book?.scriptures ?? [])
@@ -92,12 +134,13 @@ export default function Requests() {
   const rows = (book?.requests ?? [])
     .filter(
       (item) =>
-        item.status === filter &&
-        (!category || item.category_id === category.id) &&
+        inView(item) &&
         (!needle ||
-          item.title.toLowerCase().includes(needle) ||
-          (item.details ?? "").toLowerCase().includes(needle) ||
-          (scriptureText.get(item.id) ?? "").includes(needle)),
+          (related
+            ? related.has(item.id)
+            : item.title.toLowerCase().includes(needle) ||
+              (item.details ?? "").toLowerCase().includes(needle) ||
+              (scriptureText.get(item.id) ?? "").includes(needle))),
     )
     .sort((a, b) => {
       if (sort === "due")
@@ -224,6 +267,42 @@ export default function Requests() {
               />
             )}
           </View>
+          {needle.length >= 3 && ai.status !== "unavailable" && (
+            <View style={{ gap: space.sm, paddingTop: space.sm }}>
+              {related ? (
+                <View
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                  }}
+                >
+                  <AILabel>Related by meaning</AILabel>
+                  <Button
+                    variant="tertiary"
+                    size="sm"
+                    onPress={() => setMeaning(null)}
+                  >
+                    Exact words
+                  </Button>
+                </View>
+              ) : (
+                <Button
+                  variant="tertiary"
+                  size="sm"
+                  icon="sparkle"
+                  loading={!!current?.loading}
+                  onPress={searchByMeaning}
+                  style={{ alignSelf: "flex-start" }}
+                  testID="requests-search-meaning"
+                >
+                  Search by meaning
+                </Button>
+              )}
+              <AIErrorNote message={current?.error} onRetry={searchByMeaning} />
+              {consent && <AIConsent feature="Search your requests by meaning" />}
+            </View>
+          )}
         </Animated.View>
       )}
 
@@ -389,7 +468,11 @@ export default function Requests() {
         <EmptyState
           icon="search"
           title="Nothing found"
-          body={`No ${filter} requests match “${query.trim()}”.`}
+          body={
+            related
+              ? `No ${filter} requests relate to “${query.trim()}”.`
+              : `No ${filter} requests match “${query.trim()}”.${ai.status !== "unavailable" && needle.length >= 3 ? " Try searching by meaning." : ""}`
+          }
           compact
         />
       ) : filter === "answered" ? (

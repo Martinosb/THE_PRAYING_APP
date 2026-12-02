@@ -12,6 +12,10 @@ import { useAppTheme } from "../theme";
 import { Text } from "../components/Text";
 import { Field } from "../components/Field";
 import { Icon } from "../components/Icon";
+import { Button } from "../components/Button";
+import { useAI } from "../ai/use-ai";
+import { testimonyInput } from "../ai/payloads";
+import { AIConsent, AIErrorNote, AILabel } from "../ai/components";
 
 // The moment a prayer is answered. Capturing how it was answered turns a
 // status change into a testimony to return to.
@@ -40,6 +44,33 @@ function AnsweredForm({ request }) {
   const [busy, setBusy] = useState(false);
   const times = book.logs.filter((log) => log.request_id === request.id).length;
   const verse = answeredVerse(request.id);
+  const ai = useAI();
+  const [drafting, setDrafting] = useState(false);
+  const [drafted, setDrafted] = useState(false);
+  const [aiError, setAiError] = useState("");
+  const [consent, setConsent] = useState(false);
+
+  async function draft() {
+    if (!ai.ready) {
+      setConsent(true);
+      return;
+    }
+    setDrafting(true);
+    setAiError("");
+    try {
+      const { testimony } = await ai.run(
+        "testimony",
+        testimonyInput(book, request, note),
+      );
+      setNote(testimony);
+      setDrafted(true);
+      haptic.success();
+    } catch (error) {
+      setAiError(error.message || String(error));
+    } finally {
+      setDrafting(false);
+    }
+  }
 
   async function save() {
     setBusy(true);
@@ -124,6 +155,25 @@ function AnsweredForm({ request }) {
         maxLength={1500}
         showCount
       />
+      {ai.status !== "unavailable" && (
+        <View style={{ gap: space.sm }}>
+          {drafted && <AILabel>Written with AI. Make it your own.</AILabel>}
+          <Button
+            variant="secondary"
+            size="sm"
+            icon="sparkle"
+            loading={drafting}
+            disabled={busy}
+            onPress={draft}
+            style={{ alignSelf: "flex-start" }}
+            testID="answered-ai"
+          >
+            {note.trim() ? "Polish with AI" : "Help me write it"}
+          </Button>
+          <AIErrorNote message={aiError} onRetry={draft} />
+          {consent && <AIConsent feature="Write your testimony with AI" />}
+        </View>
+      )}
     </FormSheet>
   );
 }

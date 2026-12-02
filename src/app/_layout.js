@@ -94,6 +94,14 @@ function Navigation() {
               />
               <Stack.Screen name="category" options={sheet(colors, [0.9, 1])} />
               <Stack.Screen name="answered" options={sheet(colors, [0.8, 1])} />
+              <Stack.Screen
+                name="quick-add"
+                options={sheet(colors, [0.9, 1])}
+              />
+              <Stack.Screen
+                name="help-pray"
+                options={sheet(colors, [0.9, 1])}
+              />
               <Stack.Screen name="categories" />
               <Stack.Screen name="testimonies" />
               <Stack.Screen

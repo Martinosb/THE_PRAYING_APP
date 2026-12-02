@@ -32,6 +32,7 @@ import {
   lastWeekSummary,
   shouldReflect,
 } from "../../../components/WeekReflection";
+import { useSavedReflection } from "../../../ai/JourneyInsights";
 import { weekStart } from "../../../habits/streak";
 
 function openPrayer(id) {
@@ -50,6 +51,7 @@ export default function Today() {
   const { prefs, update } = usePrefs();
   const actions = usePrayerActions();
   const today = useToday();
+  const reflection = useSavedReflection(book, today, prefs.weeklyGoal);
   const insights = useInsights(book, today, prefs.weeklyGoal);
   const [celebration, setCelebration] = useState(
     /** @type {{ id: string, request: any, origin: any } | null} */ (null),
@@ -171,6 +173,7 @@ export default function Today() {
         <WeekReflection
           summary={lastWeekSummary(book, today)}
           goal={prefs.weeklyGoal}
+          insight={reflection}
           onClose={() => update({ reflectionSeenWeek: weekStart(today) })}
         />
       )}

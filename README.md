@@ -28,6 +28,7 @@ An offline-first prayer companion for iOS and Android. Keep the people and needs
 - [Highlights](#highlights)
 - [Screenshots](#screenshots)
 - [Features](#features)
+- [AI companion](#ai-companion)
 - [Tech stack](#tech-stack)
 - [Architecture](#architecture)
 - [Getting started](#getting-started)
@@ -121,6 +122,65 @@ An offline-first prayer companion for iOS and Android. Keep the people and needs
 - A privacy mode hides request titles on the lock screen. Tapping a reminder opens Today or Pray mode.
 - Guest mode works with no account. Sign in with Google or email to sync across devices, and import your guest prayers when you do.
 
+**AI companion (optional, with Groq)**
+- Verse suggestions for each request, chosen from a bundled King James catalog so scripture is never invented.
+- A guiding line for each request in Pray mode, and a short drafted prayer under **Help me pray**.
+- **Add several at once**: speak or paste, and requests are split out with categories for you to review.
+- Help writing testimonies, a reflection on last week, themes across your requests, and search by meaning.
+
+## AI companion
+
+The AI features are off until the person turns them on in **Settings → AI companion**, and they need a signed-in account. Each one also works as an opt-in card where it appears, so the app behaves exactly as before for anyone who leaves AI off.
+
+| Feature | Where | Task |
+| --- | --- | --- |
+| Verse suggestions | Add scripture sheet | `scriptures` |
+| Guiding line per request | Pray mode | `prompts` |
+| Add several at once (voice or text) | New request → Add several | `transcribe`, `parse` |
+| Help me pray | Request screen and menu | `prayer` |
+| Testimony writing | Answered sheet | `testimony` |
+| Last week, reflected | Journey (and Today’s weekly card) | `reflection` |
+| Themes in your prayers | Journey | `themes` |
+| Search by meaning | Requests search | `search` |
+
+```mermaid
+flowchart LR
+  App["App<br/>src/ai/"] -->|"user's session token"| Fn["Supabase Edge Function<br/>supabase/functions/ai"]
+  Fn -->|"GROQ_API_KEY"| Groq["Groq<br/>chat + Whisper"]
+  Fn --> Usage[("ai_usage<br/>daily counts only")]
+```
+
+- **The Groq key never ships in the app.** The app calls the `ai` Edge Function with the signed-in user’s token. The function checks the token, counts the request against a daily limit and calls Groq.
+- **Nothing is stored on the server** except a per-user daily request count. Results are cached on the device (`src/ai/cache.js`) and cleared when AI is turned off.
+- **Scripture can’t be made up.** The model only picks ids from `supabase/functions/ai/kjv-catalog.json` (234 verses with topics). The verse text always comes from that file.
+- **Output is checked.** `supabase/functions/ai/tasks.js` builds every prompt, keeps the person’s text inside a data block the model is told not to obey, and validates each reply (indexes in range, no duplicates, length limits) before it reaches the app.
+
+### Set it up
+
+1. Create the usage table and function: run [`supabase/migrations/20261202000000_ai_usage.sql`](supabase/migrations/20261202000000_ai_usage.sql) in the SQL editor, or `npx supabase db push`.
+2. Create a key at [console.groq.com](https://console.groq.com) and store it as a secret:
+
+   ```sh
+   npx supabase secrets set GROQ_API_KEY=<your-groq-key>
+   ```
+
+3. Deploy the function: `npx supabase functions deploy ai`.
+4. Voice capture uses `expo-audio`, a native module, so build a new development or EAS build after pulling this change.
+
+Optional secrets:
+
+| Secret | Default | Purpose |
+| --- | --- | --- |
+| `GROQ_CHAT_MODEL` | `llama-3.3-70b-versatile` | Chat model for every text task. Check [Groq’s model list](https://console.groq.com/docs/models) and pick one that supports JSON mode. |
+| `GROQ_TRANSCRIBE_MODEL` | `whisper-large-v3-turbo` | Speech-to-text model. |
+| `AI_DAILY_LIMIT` | `80` | AI requests per person per day. |
+
+To rebuild the verse catalog from a public-domain KJV JSON file (for example `thiagobodruk/bible`’s `en_kjv.json`), edit the list in `scripts/build-kjv-catalog.py` and run:
+
+```sh
+python3 scripts/build-kjv-catalog.py en_kjv.json supabase/functions/ai/kjv-catalog.json
+```
+
 ## Tech stack
 
 | Layer | Technology |
@@ -130,8 +190,9 @@ An offline-first prayer companion for iOS and Android. Keep the people and needs
 | Animation and gestures | React Native Reanimated 4, Gesture Handler 3, react-native-svg |
 | UI | Custom design system, expo-symbols, Newsreader and Inter fonts, expo-glass-effect, expo-blur |
 | Local data | expo-sqlite key-value store (native), localStorage (web) |
-| Backend | Supabase: Postgres with row-level security, Auth with Google OAuth and email |
-| Device APIs | expo-notifications, expo-haptics, expo-sharing, react-native-view-shot, expo-keep-awake, expo-store-review |
+| Backend | Supabase: Postgres with row-level security, Auth with Google OAuth and email, and an Edge Function for AI |
+| AI | Groq (chat completions in JSON mode, Whisper speech-to-text) through the `ai` Edge Function |
+| Device APIs | expo-audio, expo-notifications, expo-haptics, expo-sharing, react-native-view-shot, expo-keep-awake, expo-store-review |
 | Quality | ESLint (Expo config with React Compiler rules), TypeScript checking of JavaScript, Node test runner, Maestro |
 | Delivery | EAS Build and EAS Submit |
 
@@ -217,6 +278,7 @@ npx tsc --noEmit
 TZ=America/New_York node tests/progress.mjs   # progress statistics across a DST change
 TZ=America/New_York node tests/habits.mjs     # streaks, grace days, weeks, milestones, deletes
 node tests/sync-order.mjs                     # sync sends deletes after creates, children first
+node tests/ai.mjs                             # AI prompts, reply checks, verse catalog and book inputs
 ```
 
 **End-to-end ([Maestro](https://docs.maestro.dev)).** Run these on a disposable emulator, because they clear the app's data.
@@ -261,7 +323,8 @@ src/
 │   ├── onboarding.js       First-run flow
 │   ├── pray.js             Focus mode
 │   ├── celebrate.js        Answered prayers and milestones
-│   └── new.js, session.js, scripture.js, category.js, answered.js   Form sheets
+│   └── new.js, quick-add.js, help-pray.js, session.js, scripture.js, category.js, answered.js   Form sheets
+├── ai/                     AI companion: server calls, caching, inputs, voice and shared UI
 ├── components/             Design system components (Text, Button, Chip, Toast, TodayCard…)
 ├── design/                 Tokens (spacing, type, motion) and fonts
 ├── habits/                 Streaks, milestones, verses, insights (pure logic)
@@ -270,6 +333,9 @@ src/
 ├── state.js                Local-first book state and the sync loop
 ├── reminders.js            Notification planning and routing
 └── theme.js                Light and dark palettes
+supabase/functions/ai/      Edge Function: auth, limits, Groq calls, prompts and the KJV catalog
+supabase/migrations/        Database changes (AI usage counts)
+scripts/                    Tools, such as the KJV catalog builder
 tests/                      Unit and integration tests
 .maestro/                   End-to-end flows
 docs/design/                UI audit, plan and implementation notes
