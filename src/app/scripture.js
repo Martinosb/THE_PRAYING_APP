@@ -13,6 +13,10 @@ import { Text } from "../components/Text";
 import { Field } from "../components/Field";
 import { PressableScale } from "../components/PressableScale";
 import { useToast } from "../components/Toast";
+import { Skeleton } from "../components/Skeleton";
+import { useAIResult } from "../ai/use-ai";
+import { requestKey, scripturesInput } from "../ai/payloads";
+import { AIConsent, AIErrorNote, AILabel } from "../ai/components";
 
 export default function Scripture() {
   const { id } = useLocalSearchParams();
@@ -107,6 +111,15 @@ function ScriptureForm({ request }) {
         maxLength={100}
       />
       {!content && (
+        <SuggestedVerses
+          request={request}
+          onPick={(verse) => {
+            setContent(verse.text);
+            setReference(verse.reference);
+          }}
+        />
+      )}
+      {!content && (
         <View style={{ gap: space.sm }}>
           <FormLabel>Or start with one of these</FormLabel>
           {ideas.map((verse) => (
@@ -143,5 +156,62 @@ function ScriptureForm({ request }) {
         </View>
       )}
     </FormSheet>
+  );
+}
+
+/** Verses the AI chose for this request from the app's KJV catalog. */
+function SuggestedVerses({ request, onPick }) {
+  const { colors } = useAppTheme();
+  const { book } = usePrayer();
+  const input = scripturesInput(book, request);
+  const { ai, value, loading, error, load } = useAIResult(
+    "scriptures",
+    () => input,
+    requestKey("scriptures", book, request, input.exclude),
+    { auto: true },
+  );
+  if (!ai.ready) return <AIConsent feature="Find verses for this request" />;
+  return (
+    <View style={{ gap: space.sm }}>
+      <AILabel>Suggested for this request</AILabel>
+      {loading && !value
+        ? [0, 1, 2].map((key) => (
+            <Skeleton key={key} height={78} round={radius.md} />
+          ))
+        : (value?.verses ?? []).map((verse) => (
+            <PressableScale
+              key={verse.reference}
+              haptic="select"
+              scaleTo={0.98}
+              accessibilityLabel={`Use ${verse.reference}`}
+              onPress={() => onPick(verse)}
+              style={({ pressed }) => ({
+                padding: space.lg,
+                gap: 4,
+                borderRadius: radius.md,
+                backgroundColor: pressed ? colors.pressed : colors.goldSoft,
+                borderLeftWidth: 2,
+                borderLeftColor: colors.goldBright,
+              })}
+            >
+              <Text
+                variant="scripture"
+                style={{ fontSize: 16, lineHeight: 23 }}
+                numberOfLines={4}
+              >
+                {verse.text}
+              </Text>
+              <Text variant="captionStrong" color="muted">
+                {verse.reference}
+              </Text>
+              {!!verse.why && (
+                <Text variant="caption" color="muted">
+                  {verse.why}
+                </Text>
+              )}
+            </PressableScale>
+          ))}
+      <AIErrorNote message={error} onRetry={() => load({ fresh: true })} />
+    </View>
   );
 }

@@ -7,9 +7,9 @@ import { usePrayer } from "../context";
 import { apply } from "../book";
 import {
   categoryColor,
-  categoryColors,
   categoryPresets,
   findCategory,
+  nextColor,
 } from "../categories";
 import { FormLabel, FormSheet, closeSheet } from "../form-sheet";
 import { haptic } from "../motion/haptics";
@@ -20,6 +20,9 @@ import { Field } from "../components/Field";
 import { Chip } from "../components/Chip";
 import { useToast } from "../components/Toast";
 import { Toggle } from "../components/Toggle";
+import { Icon } from "../components/Icon";
+import { PressableScale } from "../components/PressableScale";
+import { useAI } from "../ai/use-ai";
 
 export default function RequestFormScreen() {
   const { id, category } = useLocalSearchParams();
@@ -46,16 +49,6 @@ export default function RequestFormScreen() {
   );
 }
 
-function nextColor(book) {
-  const used = new Set(
-    book.categories.map((item) => categoryColor(item.color).toLowerCase()),
-  );
-  return (
-    categoryColors.find((value) => !used.has(value.toLowerCase())) ??
-    categoryColors[book.categories.length % categoryColors.length]
-  );
-}
-
 function RequestForm({ request, initialCategory }) {
   const { colors } = useAppTheme();
   const { book, edit, sync } = usePrayer();
@@ -78,6 +71,7 @@ function RequestForm({ request, initialCategory }) {
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const ai = useAI();
 
   // Existing categories, or a few gentle suggestions for a brand-new book.
   const options = book.categories.length
@@ -198,6 +192,33 @@ function RequestForm({ request, initialCategory }) {
       saveDisabled={!title.trim() || (custom && !customName.trim())}
       busy={busy}
     >
+      {!original && ai.status !== "unavailable" && (
+        <PressableScale
+          haptic="select"
+          scaleTo={0.98}
+          accessibilityRole="button"
+          accessibilityLabel="Add several requests at once by speaking or pasting"
+          onPress={() => router.replace("/quick-add")}
+          testID="new-quick-add"
+          style={({ pressed }) => ({
+            flexDirection: "row",
+            alignItems: "center",
+            gap: space.md,
+            padding: space.md,
+            borderRadius: 14,
+            backgroundColor: pressed ? colors.pressed : colors.goldSoft,
+          })}
+        >
+          <Icon name="mic" size={20} color="gold" />
+          <View style={{ flex: 1 }}>
+            <Text variant="bodyStrong">Add several at once</Text>
+            <Text variant="caption" color="muted">
+              Speak or paste, and AI splits it into requests
+            </Text>
+          </View>
+          <Icon name="chevronRight" size={16} color="subtle" />
+        </PressableScale>
+      )}
       <Field
         large
         autoFocus={!original}

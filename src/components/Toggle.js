@@ -11,8 +11,16 @@ import { useAppTheme } from "../theme";
  * @param {boolean} props.value
  * @param {(value: boolean) => void} props.onChange
  * @param {string} props.label
+ * @param {boolean} [props.disabled]
+ * @param {string} [props.testID]
  */
-export function Toggle({ value, onChange, label }) {
+export function Toggle({
+  value,
+  onChange,
+  label,
+  disabled = false,
+  testID = undefined,
+}) {
   const { colors } = useAppTheme();
   // React Native Web colours the active thumb with its own prop.
   const web = Platform.OS === "web" ? { activeThumbColor: colors.raised } : {};
@@ -20,6 +28,8 @@ export function Toggle({ value, onChange, label }) {
     <Switch
       accessibilityLabel={label}
       value={value}
+      disabled={disabled}
+      testID={testID}
       onValueChange={(next) => {
         haptic.select();
         onChange(next);

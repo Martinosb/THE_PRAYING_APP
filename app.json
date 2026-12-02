@@ -47,6 +47,13 @@
             "backgroundColor": "#1F3A2F"
           }
         }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Allow $(PRODUCT_NAME) to hear the prayer requests you speak, so they can be written down for you.",
+          "enableBackgroundPlayback": false
+        }
       ]
     ],
     "extra": {

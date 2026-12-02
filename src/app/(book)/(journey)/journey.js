@@ -24,6 +24,7 @@ import { Menu } from "../../../components/Menu";
 import { PressableScale } from "../../../components/PressableScale";
 import { EmptyState } from "../../../components/EmptyState";
 import { TodaySkeleton } from "../../../components/Skeleton";
+import { PrayerThemes, WeekInsight } from "../../../ai/JourneyInsights";
 
 export default function Journey() {
   const { book } = usePrayer();
@@ -103,6 +104,8 @@ export default function Journey() {
             </Card>
           </Section>
 
+          <WeekInsight book={book} today={today} goal={prefs.weeklyGoal} />
+
           <Milestones insights={insights} />
 
           <Testimonies book={book} today={today} />
@@ -117,6 +120,8 @@ export default function Journey() {
               </Card>
             </Section>
           )}
+
+          <PrayerThemes book={book} />
 
           {month.overdue.length > 0 && (
             <Section title="Pray again" subtitle="Waiting the longest">

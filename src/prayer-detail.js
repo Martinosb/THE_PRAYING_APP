@@ -30,6 +30,7 @@ import { StatusBadge } from "./components/RequestRow";
 import { Menu } from "./components/Menu";
 import { EmptyState } from "./components/EmptyState";
 import { useShareCard } from "./components/ShareCard";
+import { useAI } from "./ai/use-ai";
 
 export default function PrayerDetail() {
   const { colors } = useAppTheme();
@@ -40,6 +41,7 @@ export default function PrayerDetail() {
   const [menu, setMenu] = useState(false);
   const [burst, setBurst] = useState(0);
   const card = useShareCard();
+  const ai = useAI();
   const request = book?.requests.find((item) => item.id === id);
 
   const logs = useMemo(
@@ -128,6 +130,15 @@ export default function PrayerDetail() {
     },
     ...(active
       ? [
+          {
+            label: "Help me pray",
+            icon: "sparkle",
+            onPress: () =>
+              router.push({
+                pathname: "/help-pray",
+                params: { id: request.id },
+              }),
+          },
           {
             label: pinned ? "Unpin from Today" : "Pin to Today",
             icon: "pin",
@@ -307,6 +318,23 @@ export default function PrayerDetail() {
             }
           />
         </View>
+        {active && ai.status !== "unavailable" && (
+          <Button
+            variant="tertiary"
+            size="sm"
+            icon="sparkle"
+            style={{ alignSelf: "flex-start" }}
+            onPress={() =>
+              router.push({
+                pathname: "/help-pray",
+                params: { id: request.id },
+              })
+            }
+            testID="detail-help-pray"
+          >
+            Help me pray
+          </Button>
+        )}
       </Animated.View>
 
       {request.status === "answered" && (

@@ -88,3 +88,14 @@ export function sameColor(stored, swatch) {
     !!stored && categoryColor(stored).toLowerCase() === swatch.toLowerCase()
   );
 }
+
+/** The first palette colour no category uses yet. */
+export function nextColor(book) {
+  const used = new Set(
+    book.categories.map((item) => categoryColor(item.color).toLowerCase()),
+  );
+  return (
+    categoryColors.find((value) => !used.has(value.toLowerCase())) ??
+    categoryColors[book.categories.length % categoryColors.length]
+  );
+}

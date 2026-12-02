@@ -21,6 +21,8 @@ export const defaultPrefs = {
     /** @type {{ id: string, time: string, enabled: boolean }[]} */ ([]),
   streakSaver: true,
   privateNotifications: false,
+  // Opt-in: AI features send request text to the server, so they start off.
+  ai: false,
   seenMilestones: /** @type {string[]} */ ([]),
   milestonesReady: false,
   reflectionSeenWeek: "",
