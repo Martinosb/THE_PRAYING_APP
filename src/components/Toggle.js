@@ -27,7 +27,7 @@ export function Toggle({ value, onChange, label }) {
       trackColor={{ true: colors.accent, false: colors.outline }}
       thumbColor={Platform.OS === "ios" ? undefined : colors.raised}
       {
-        /** @type {any} */ ...(web)
+        /** @type {any} */ ...web
       }
     />
   );
