@@ -27,6 +27,7 @@ import { IconButton } from "../../components/IconButton";
 import { SegmentedControl } from "../../components/SegmentedControl";
 import { TimeField } from "../../components/TimeField";
 import { Toggle } from "../../components/Toggle";
+import { BackupSettings } from "../../components/BackupSettings";
 import { useToast } from "../../components/Toast";
 import { useAI } from "../../ai/use-ai";
 import { AI_DISCLOSURE } from "../../ai/components";
@@ -151,6 +152,8 @@ export default function Settings() {
           />
         </View>
       </Group>
+
+      <BackupSettings />
 
       <Companion />
 
