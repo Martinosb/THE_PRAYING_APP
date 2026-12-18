@@ -28,13 +28,13 @@ What makes it feel basic is everything *between* the screens:
 
 | Strength | Where |
 |---|---|
-| Warm, coherent light **and** dark palettes | `src/theme.js` |
+| Warm, coherent light **and** dark palettes | `src/theme.tsx` |
 | Serif display type gives a devotional, "book" feeling | `src/ui.js` |
-| Featured "today" card with one clear primary action | `src/app/(book)/(today)/index.js` |
-| Smart queue: pinned first, then least-recently prayed | `src/prayer-queue.js` |
+| Featured "today" card with one clear primary action | `src/app/(book)/(today)/index.tsx` |
+| Smart queue: pinned first, then least-recently prayed | `src/prayer-queue.ts` |
 | 7-day rhythm strip | Today screen |
 | iOS native tabs, form sheets and Liquid Glass with an opaque fallback | `book-navigation.ios.js`, `_layout.js` |
-| Confetti respects Reduce Motion and is a custom, on-brand design | `src/prayer-confetti.js` |
+| Confetti respects Reduce Motion and is a custom, on-brand design | `src/prayer-confetti.tsx` |
 | Accessible roles, labels and live regions throughout | all screens |
 
 ---
@@ -108,7 +108,7 @@ Principles that guide every change below:
 
 Without this, every later change re-invents values.
 
-**0.1 Tokens** — new `src/design/tokens.js`
+**0.1 Tokens** — new `src/design/tokens.ts`
 - **Spacing:** 4, 8, 12, 16, 20, 24, 32, 40, 56.
 - **Radius:** `sm 8`, `md 12`, `lg 20`, `xl 28`, `pill 999`, with `borderCurve: "continuous"` everywhere.
 - **Elevation:** 3 levels using `boxShadow` (RN 0.88 supports it), tinted by palette rather than black. Dark mode uses a lighter surface instead of a shadow.
@@ -334,6 +334,6 @@ Qualitative check: put the build in front of 5 people from your fellowship. Watc
 - **New dependencies** (install with `npx expo install`; versions are what SDK 58 bundles): `react-native-reanimated@4.7.1`, `react-native-worklets@0.13.0`, `react-native-gesture-handler@~3.3.0`, `expo-symbols@~58.0.5`, `expo-splash-screen@~58.0.14`, `expo-sharing`, `expo-store-review`, `expo-audio` (optional), `@expo-google-fonts/<serif>`, `@expo-google-fonts/<sans>`. Native modules mean a new development build (`eas build --profile development` or `npx expo run:android`). Expo Go won't be enough.
 - Before implementing each phase, re-read the SDK 58 docs for the APIs involved (per `AGENTS.md`). In particular: native tabs on Android, Reanimated 4 layout and shared-element transitions, and `useLastNotificationResponse`.
 - Keep routes in `src/app/`. New shared code goes in `src/components/`, `src/design/` and `src/motion/`.
-- Add `src/app/onboarding.js` and `src/app/pray.js` (full-screen modal), plus `src/app/testimonies.js`.
+- Add `src/app/onboarding.tsx` and `src/app/pray.tsx` (full-screen modal), plus `src/app/testimonies.tsx`.
 - Extend `.maestro/` with flows for onboarding, Focus mode, swipe-to-pray, undo, and the answered sheet. Keep `tests/progress.mjs` green, and add a unit test for streak and grace-day logic (it's pure date maths and easy to get wrong across DST, as the existing test already guards against).
 - Run `npm run lint` and `npx tsc --noEmit` after every phase.

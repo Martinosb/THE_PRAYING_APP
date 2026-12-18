@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { day, empty, recordPrayer } from "../src/book.js";
-import { daysBefore, prayerProgress } from "../src/prayer-stats.js";
+import { day, empty, recordPrayer } from "../src/book.ts";
+import { daysBefore, prayerProgress } from "../src/prayer-stats.ts";
 
 // Cross a daylight-saving transition when the suite runs in America/New_York.
 const today = "2026-03-10";
