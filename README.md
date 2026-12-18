@@ -6,12 +6,12 @@
 
 **A quiet place to carry your prayers.**
 
-An offline-first prayer companion for iOS and Android. Keep the people and needs on your heart, pray for them one at a time, build a gentle daily rhythm, and remember how God answers.
+A private, offline prayer companion for iOS and Android. Keep the people and needs on your heart, pray for them one at a time, build a gentle daily rhythm, and remember how God answers. Your prayers never leave your phone.
 
 ![Expo SDK 58](https://img.shields.io/badge/Expo-SDK%2058-000020?logo=expo&logoColor=white)
 ![React Native 0.88](https://img.shields.io/badge/React%20Native-0.88-61DAFB?logo=react&logoColor=black)
 ![Reanimated 4](https://img.shields.io/badge/Reanimated-4-6C47FF)
-![Supabase](https://img.shields.io/badge/Supabase-Postgres%20%2B%20Auth-3ECF8E?logo=supabase&logoColor=white)
+![Private](https://img.shields.io/badge/data-stays%20on%20your%20phone-3ECF8E)
 ![Platforms](https://img.shields.io/badge/platforms-iOS%20%7C%20Android%20%7C%20Web-193C33)
 ![License: MIT](https://img.shields.io/badge/license-MIT-E3B35C)
 
@@ -28,7 +28,7 @@ An offline-first prayer companion for iOS and Android. Keep the people and needs
 - [Highlights](#highlights)
 - [Screenshots](#screenshots)
 - [Features](#features)
-- [AI companion](#ai-companion)
+- [Privacy and backup](#privacy-and-backup)
 - [Tech stack](#tech-stack)
 - [Architecture](#architecture)
 - [Getting started](#getting-started)
@@ -41,13 +41,14 @@ An offline-first prayer companion for iOS and Android. Keep the people and needs
 
 ## Highlights
 
-- **Full-stack mobile app.** Expo and React Native on the client, Supabase (Postgres, row-level security and auth) on the server, and a hand-written sync engine between them.
-- **Offline first.** Every write lands in on-device SQLite before any network call. A queue of pending operations syncs on launch, on foreground, every minute while open, and on demand. It survives restarts, retries safely and never duplicates records.
+- **Private by design.** No account, no server, no analytics. Everything you write is stored on your phone, and the app makes no network requests of its own. Nobody, including the developer, can read your prayers.
+- **Works completely offline.** Every write goes straight to on-device storage, so the app behaves the same on a plane as it does on Wi-Fi.
+- **Your data, portable.** Export your requests, prayer history and testimonies to a file you keep, and restore them on a new phone. The backup is a plain, versioned JSON file you can open and read.
 - **A custom design system.** Design tokens, a type ramp built on Newsreader and Inter, platform symbols (SF Symbols on iOS, Material Symbols on Android and web), light and dark palettes, and about 30 reusable components.
 - **Motion with intent.** Built on Reanimated 4 and Gesture Handler 3: swipeable cards and rows, spring physics, collapsing headers, draggable sheets, confetti and haptics. Every animation respects Reduce Motion.
 - **Habit design without guilt.** Streaks with weekly grace days, weekly goals, milestones, celebrations, and personalised reminders that open the right screen.
 - **Platform-native details.** Native tabs on iOS and Android, Liquid Glass controls on iOS 26 with fallbacks, iOS form sheets, the splash screen held until fonts and data are ready, and accessible labels and actions throughout.
-- **Tested.** Unit tests for date maths, streaks and sync ordering, plus end-to-end Maestro flows for the core journeys.
+- **Tested.** Unit tests for date maths, streaks and backup and restore, plus end-to-end Maestro flows for the core journeys.
 
 ## Screenshots
 
@@ -117,69 +118,21 @@ An offline-first prayer companion for iOS and Android. Keep the people and needs
 - 16 milestones, each celebrated once, plus a breakdown of where your prayers go.
 - Answered prayers become testimonies, which can be shared as image cards.
 
-**Reminders and accounts**
+**Reminders**
 - Several daily reminders, each naming a request that's waiting, and a gentle evening nudge when a streak is at risk.
 - A privacy mode hides request titles on the lock screen. Tapping a reminder opens Today or Pray mode.
-- Guest mode works with no account. Sign in with Google or email to sync across devices, and import your guest prayers when you do.
 
-**AI companion (optional, with Groq)**
-- Verse suggestions for each request, chosen from a bundled King James catalog so scripture is never invented.
-- A guiding line for each request in Pray mode, and a short drafted prayer under **Help me pray**.
-- **Add several at once**: speak or paste, and requests are split out with categories for you to review.
-- Help writing testimonies, a reflection on last week, themes across your requests, and search by meaning.
+## Privacy and backup
 
-## AI companion
+The Praying App has no accounts, no server and no analytics. Prayers are some of the most personal things a person writes, so they stay on the device they were written on.
 
-The AI features are off until the person turns them on in **Settings → AI companion**, and they need a signed-in account. Each one also works as an opt-in card where it appears, so the app behaves exactly as before for anyone who leaves AI off.
+- **Nothing is uploaded.** The app makes no network requests of its own. Reminders are scheduled on the phone, and the only things that leave it are files you choose to share.
+- **No sign-in.** There is nothing to log into, and nothing to leak, sell or hand over.
+- **Back up on your terms.** In **Settings → Backup**, choose what to include (prayer requests with their categories and scripture, prayer history, testimonies) and export a file. Save it to your own files or cloud drive.
+- **Restore anywhere.** Import a backup on a new phone. **Merge** adds what's missing and never changes what's there (a category with the same name joins the one you have). **Replace** swaps your prayer book for the backup, after a confirmation.
+- **Safe to open.** Backup files are checked before anything changes. Files that aren't backups, or that came from a newer version of the app, are rejected with a clear message.
 
-| Feature | Where | Task |
-| --- | --- | --- |
-| Verse suggestions | Add scripture sheet | `scriptures` |
-| Guiding line per request | Pray mode | `prompts` |
-| Add several at once (voice or text) | New request → Add several | `transcribe`, `parse` |
-| Help me pray | Request screen and menu | `prayer` |
-| Testimony writing | Answered sheet | `testimony` |
-| Last week, reflected | Journey (and Today’s weekly card) | `reflection` |
-| Themes in your prayers | Journey | `themes` |
-| Search by meaning | Requests search | `search` |
-
-```mermaid
-flowchart LR
-  App["App<br/>src/ai/"] -->|"user's session token"| Fn["Supabase Edge Function<br/>supabase/functions/ai"]
-  Fn -->|"GROQ_API_KEY"| Groq["Groq<br/>chat + Whisper"]
-  Fn --> Usage[("ai_usage<br/>daily counts only")]
-```
-
-- **The Groq key never ships in the app.** The app calls the `ai` Edge Function with the signed-in user’s token. The function checks the token, counts the request against a daily limit and calls Groq.
-- **Nothing is stored on the server** except a per-user daily request count. Results are cached on the device (`src/ai/cache.ts`) and cleared when AI is turned off.
-- **Scripture can’t be made up.** The model only picks ids from `supabase/functions/ai/kjv-catalog.json` (234 verses with topics). The verse text always comes from that file.
-- **Output is checked.** `supabase/functions/ai/tasks.ts` builds every prompt, keeps the person’s text inside a data block the model is told not to obey, and validates each reply (indexes in range, no duplicates, length limits) before it reaches the app.
-
-### Set it up
-
-1. Create the usage table and function: run [`supabase/migrations/20261202000000_ai_usage.sql`](supabase/migrations/20261202000000_ai_usage.sql) in the SQL editor, or `npx supabase db push`.
-2. Create a key at [console.groq.com](https://console.groq.com) and store it as a secret:
-
-   ```sh
-   npx supabase secrets set GROQ_API_KEY=<your-groq-key>
-   ```
-
-3. Deploy the function: `npx supabase functions deploy ai`.
-4. Voice capture uses `expo-audio`, a native module, so build a new development or EAS build after pulling this change.
-
-Optional secrets:
-
-| Secret | Default | Purpose |
-| --- | --- | --- |
-| `GROQ_CHAT_MODEL` | `llama-3.3-70b-versatile` | Chat model for every text task. Check [Groq’s model list](https://console.groq.com/docs/models) and pick one that supports JSON mode. |
-| `GROQ_TRANSCRIBE_MODEL` | `whisper-large-v3-turbo` | Speech-to-text model. |
-| `AI_DAILY_LIMIT` | `80` | AI requests per person per day. |
-
-To rebuild the verse catalog from a public-domain KJV JSON file (for example `thiagobodruk/bible`’s `en_kjv.json`), edit the list in `scripts/build-kjv-catalog.py` and run:
-
-```sh
-python3 scripts/build-kjv-catalog.py en_kjv.json supabase/functions/ai/kjv-catalog.json
-```
+Because nothing is stored elsewhere, **deleting the app deletes your prayers**. Export a backup from time to time.
 
 ## Tech stack
 
@@ -190,9 +143,8 @@ python3 scripts/build-kjv-catalog.py en_kjv.json supabase/functions/ai/kjv-catal
 | Animation and gestures | React Native Reanimated 4, Gesture Handler 3, react-native-svg |
 | UI | Custom design system, expo-symbols, Newsreader and Inter fonts, expo-glass-effect, expo-blur |
 | Local data | expo-sqlite key-value store (native), localStorage (web) |
-| Backend | Supabase: Postgres with row-level security, Auth with Google OAuth and email, and an Edge Function for AI |
-| AI | Groq (chat completions in JSON mode, Whisper speech-to-text) through the `ai` Edge Function |
-| Device APIs | expo-audio, expo-notifications, expo-haptics, expo-sharing, react-native-view-shot, expo-keep-awake, expo-store-review |
+| Backup | expo-file-system and expo-sharing, a versioned JSON file |
+| Device APIs | expo-notifications, expo-haptics, expo-sharing, react-native-view-shot, expo-keep-awake, expo-store-review |
 | Quality | ESLint (Expo config with React Compiler rules), TypeScript, Node test runner, Maestro |
 | Delivery | EAS Build and EAS Submit |
 
@@ -203,18 +155,16 @@ flowchart LR
   UI["Screens<br/>(Expo Router)"] --> Actions["Prayer actions<br/>haptics · toasts · undo"]
   Actions --> Book["Book state<br/>useBook()"]
   Book --> Store[("On-device store<br/>SQLite / localStorage")]
-  Book --> Queue["Pending operations<br/>create · update · delete"]
-  Queue -->|"sync on launch, foreground,<br/>every minute, on demand"| Supabase[("Supabase<br/>Postgres + RLS")]
-  Supabase -->|"fresh snapshot"| Book
   Book --> Habits["Habit engine<br/>streaks · goals · milestones"]
   Habits --> UI
   Book --> Reminders["Reminder planner<br/>14-day schedule"]
+  Book <-->|"export / import"| Backup["Backup file<br/>versioned JSON"]
 ```
 
-- **Local first.** The book (categories, requests, logs and scriptures) and its pending operations are saved together, so the app works fully offline.
-- **Ordered sync.** Creates and updates go out parent-first, then deletes go out children-first. Stable client-generated IDs make every retry idempotent. After a sync, local changes made in the meantime are replayed on top of the server snapshot.
-- **Pure, tested logic.** Streaks, grace days, weeks, milestones, the prayer queue and sync ordering are plain functions with no UI dependencies, covered by unit tests.
-- **Device-only data.** Queue preferences and testimony notes are kept on the device and preserved through sync and guest import.
+- **Local only.** The book (categories, requests, logs and scriptures), plus testimonies and queue preferences, is saved on the device. There is no backend.
+- **One change at a time.** Edits go through a single queue, so two quick changes never overwrite each other.
+- **Pure, tested logic.** Streaks, grace days, weeks, milestones, the prayer queue and backup and restore are plain functions with no UI dependencies, covered by unit tests.
+- **Backups are validated.** `src/backup.ts` checks every file before it touches the book, so a bad or newer file can never half-apply.
 
 ## Getting started
 
@@ -222,7 +172,6 @@ flowchart LR
 
 - Node.js 24 and npm
 - For native builds: Android Studio with an emulator, or Xcode on macOS
-- Optional: a [Supabase](https://supabase.com) project, for sign-in and sync
 
 ### Install and run
 
@@ -244,17 +193,9 @@ Then press:
 | `m` | Toggle the developer menu |
 | `j` | Open the JavaScript debugger |
 
-Guest mode needs no account or environment file. Every library the app uses is included in Expo Go (`npx expo start --go`). For the full native experience, run a native build with `npm run android` or `npm run ios`.
+No account or environment file is needed. Every library the app uses is included in Expo Go (`npx expo start --go`). For the full native experience, run a native build with `npm run android` or `npm run ios`.
 
 > After pulling new changes, run `npm ci` again. A `PluginError: Failed to resolve plugin` message means `node_modules` is out of date.
-
-### Connect Supabase (optional)
-
-1. Copy `.env.example` to `.env`. Set `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` to your project's URL and publishable (anon) key.
-2. Create the `portal_categories`, `portal_prayer_requests`, `portal_prayer_logs` and `portal_scriptures` tables, with row-level security policies that let users read, write and **delete** only their own rows.
-3. For Google sign-in, enable the Google provider and add `stillhour://auth-callback` to the redirect allowlist. For web, also add `http://localhost:8081/auth-callback`.
-
-Expo embeds `EXPO_PUBLIC_` values in the app bundle, so only ever use the publishable key.
 
 ## Scripts and shortcuts
 
@@ -277,8 +218,7 @@ npm run lint
 npx tsc --noEmit
 TZ=America/New_York node tests/progress.mjs   # progress statistics across a DST change
 TZ=America/New_York node tests/habits.mjs     # streaks, grace days, weeks, milestones, deletes
-node tests/sync-order.mjs                     # sync sends deletes after creates, children first
-node tests/ai.mjs                             # AI prompts, reply checks, verse catalog and book inputs
+node tests/backup.mjs                         # backup files: create, validate, merge and replace
 ```
 
 **End-to-end ([Maestro](https://docs.maestro.dev)).** Run these on a disposable emulator, because they clear the app's data.
@@ -290,12 +230,6 @@ maestro --device <serial> test -e APP_ID=com.connexional.stillhour .maestro/pray
 
 - `prayer.yaml` goes through onboarding, prays from Today, marks the request answered and checks that everything persists after a restart.
 - `prayer-queue.yaml` covers pinning, skipping, showing skipped prayers and finishing the day.
-
-**Sync integration.** This test runs against a local Supabase instance:
-
-```sh
-TEST_SUPABASE_ANON_KEY=<local-anon-key> node tests/sync.mjs
-```
 
 ## Building and releasing
 
@@ -323,19 +257,16 @@ src/
 │   ├── onboarding.tsx      First-run flow
 │   ├── pray.tsx            Focus mode
 │   ├── celebrate.tsx       Answered prayers and milestones
-│   └── new.tsx, quick-add.tsx, help-pray.tsx, session.tsx, scripture.tsx, category.tsx, answered.tsx  Form sheets
-├── ai/                     AI companion: server calls, caching, inputs, voice and shared UI
+│   └── new.tsx, session.tsx, scripture.tsx, category.tsx, answered.tsx  Form sheets
 ├── components/             Design system components (Text, Button, Chip, Toast, TodayCard…)
 ├── design/                 Tokens (spacing, type, motion) and fonts
 ├── habits/                 Streaks, milestones, verses, insights (pure logic)
 ├── motion/                 Haptics and layout transition helpers
-├── book.ts                 Data model, operations and Supabase sync
-├── state.ts                Local-first book state and the sync loop
+├── book.ts                 Data model and operations
+├── state.ts                On-device book state
+├── backup.ts               Backup files: create, validate and restore
 ├── reminders.ts            Notification planning and routing
 └── theme.tsx               Light and dark palettes
-supabase/functions/ai/      Edge Function: auth, limits, Groq calls, prompts and the KJV catalog
-supabase/migrations/        Database changes (AI usage counts)
-scripts/                    Tools, such as the KJV catalog builder
 tests/                      Unit and integration tests
 .maestro/                   End-to-end flows
 docs/design/                UI audit, plan and implementation notes
