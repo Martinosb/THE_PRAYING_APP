@@ -11,7 +11,7 @@
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import catalog from "./kjv-catalog.json" with { type: "json" };
-import { AIError, SYSTEM, isTask, parseJSON, tasks } from "./tasks.js";
+import { AIError, SYSTEM, isTask, parseJSON, tasks } from "./tasks.ts";
 
 const GROQ = "https://api.groq.com/openai/v1";
 const CHAT_MODEL = Deno.env.get("GROQ_CHAT_MODEL") || "llama-3.3-70b-versatile";

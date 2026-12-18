@@ -9,7 +9,7 @@ import {
   importGuest,
   logSession,
   synchronize,
-} from "../src/book.js";
+} from "../src/book.ts";
 
 const url = process.env.TEST_SUPABASE_URL || "http://127.0.0.1:54321";
 assert.ok(["localhost", "127.0.0.1"].includes(new URL(url).hostname));

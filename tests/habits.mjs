@@ -5,17 +5,17 @@ import {
   empty,
   recordPrayer,
   unrecordPrayer,
-} from "../src/book.js";
+} from "../src/book.ts";
 import {
   currentStreak,
   daysAfter,
   longestStreak,
   weekProgress,
   weekStart,
-} from "../src/habits/streak.js";
-import { evaluateMilestones } from "../src/habits/milestones.js";
-import { verseOfDay } from "../src/habits/verses.js";
-import { isWithin } from "../src/habits/paths.js";
+} from "../src/habits/streak.ts";
+import { evaluateMilestones } from "../src/habits/milestones.ts";
+import { verseOfDay } from "../src/habits/verses.ts";
+import { isWithin } from "../src/habits/paths.ts";
 
 const set = (...dates) => new Set(dates);
 

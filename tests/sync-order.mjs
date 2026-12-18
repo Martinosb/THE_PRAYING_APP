@@ -6,7 +6,7 @@ import {
   recordPrayer,
   synchronize,
   unrecordPrayer,
-} from "../src/book.js";
+} from "../src/book.ts";
 
 // A stand-in for the Supabase client that records each write in order.
 function fakeClient() {

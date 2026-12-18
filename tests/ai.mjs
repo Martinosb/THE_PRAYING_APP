@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { apply, empty } from "../src/book.js";
+import { apply, empty } from "../src/book.ts";
 import {
   addParsedRequests,
   hash,
@@ -13,13 +13,13 @@ import {
   searchInput,
   testimonyInput,
   themesInput,
-} from "../src/ai/payloads.js";
+} from "../src/ai/payloads.ts";
 import {
   AIError,
   isTask,
   parseJSON,
   tasks,
-} from "../supabase/functions/ai/tasks.js";
+} from "../supabase/functions/ai/tasks.ts";
 
 const catalog = JSON.parse(
   readFileSync(
