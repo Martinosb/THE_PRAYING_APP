@@ -114,7 +114,6 @@ function Navigation() {
                 }}
               />
             </Stack.Protected>
-            <Stack.Screen name="auth-callback" />
           </Stack>
         </ToastProvider>
       </Provider>

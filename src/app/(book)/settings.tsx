@@ -3,12 +3,7 @@ import { Linking, Platform, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { randomUUID } from "expo-crypto";
 import Constants from "expo-constants";
-import { importGuest, empty, groups } from "../../book";
-import { usePrayer } from "../../context";
 import { usePrefs } from "../../prefs";
-import { client } from "../../account";
-import { canUseGoogleSignIn, signInWithGoogle } from "../../portal-sign-in";
-import storage from "../../storage";
 import {
   remindersSupported,
   reminderPermissionGranted,
@@ -28,7 +23,6 @@ import { SegmentedControl } from "../../components/SegmentedControl";
 import { TimeField } from "../../components/TimeField";
 import { Toggle } from "../../components/Toggle";
 import { BackupSettings } from "../../components/BackupSettings";
-import { useToast } from "../../components/Toast";
 
 const appearanceLabels = { system: "System", light: "Light", dark: "Dark" };
 
@@ -152,8 +146,6 @@ export default function Settings() {
       </Group>
 
       <BackupSettings />
-
-      <Account />
 
       <Group title="About">
         <Row
@@ -355,170 +347,6 @@ function reminderName(time) {
   if (hour < 12) return "Morning prayer";
   if (hour < 17) return "Midday pause";
   return "Evening prayer";
-}
-
-function Account() {
-  const toast = useToast();
-  const { session, status, sync, edit, book } = usePrayer();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [guest, setGuest] = useState(null);
-
-  useEffect(() => {
-    if (session)
-      storage
-        .getItem("book.v1.guest")
-        .then((raw) => setGuest(JSON.parse(raw) || empty()))
-        .catch(() => setGuest(null));
-  }, [session]);
-
-  const canImportGuest = Boolean(
-    book &&
-    guest &&
-    groups.some((group) =>
-      guest[group]?.some((row) => !book.imported?.[row.id]),
-    ),
-  );
-
-  async function act(work, success = undefined) {
-    setBusy(true);
-    try {
-      await work();
-      if (success) toast.show({ message: success, icon: "check" });
-    } catch (error) {
-      toast.show({ message: error.message || String(error), tone: "error" });
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <Group title="Account & sync">
-      {!client ? (
-        <Row
-          icon="cloudOff"
-          label="Saved on this device"
-          detail="Sign-in and sync aren’t available in this build."
-        >
-          <View />
-        </Row>
-      ) : session ? (
-        <>
-          <Row
-            icon="person"
-            label={session.user.email}
-            detail={status || "Signed in"}
-          >
-            <View />
-          </Row>
-          <View
-            style={{
-              flexDirection: "row",
-              flexWrap: "wrap",
-              gap: space.sm,
-              padding: space.lg,
-              paddingTop: 0,
-            }}
-          >
-            <Button
-              variant="secondary"
-              size="sm"
-              icon="sync"
-              loading={busy}
-              onPress={() => act(sync, "Synced")}
-            >
-              Sync now
-            </Button>
-            {canImportGuest && (
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={busy}
-                onPress={() =>
-                  act(async () => {
-                    await edit((current) =>
-                      importGuest(current, guest, randomUUID),
-                    );
-                    await sync();
-                  }, "Guest prayers copied to your account")
-                }
-              >
-                Copy guest prayers here
-              </Button>
-            )}
-            <Button
-              variant="tertiary"
-              size="sm"
-              disabled={busy}
-              onPress={() =>
-                act(async () => {
-                  const { error } = await client.auth.signOut({
-                    scope: "local",
-                  });
-                  if (error) throw error;
-                })
-              }
-            >
-              Sign out
-            </Button>
-          </View>
-        </>
-      ) : (
-        <View style={{ padding: space.lg, gap: space.md }}>
-          <View style={{ flexDirection: "row", gap: space.md }}>
-            <Icon name="sync" size={22} color="muted" />
-            <Text variant="callout" color="muted" style={{ flex: 1 }}>
-              Sign in to keep your prayers safe and in sync across devices. Your
-              guest book stays on this phone.
-            </Text>
-          </View>
-          {canUseGoogleSignIn && (
-            <Button
-              variant="secondary"
-              block
-              disabled={busy}
-              onPress={() => act(signInWithGoogle)}
-            >
-              Continue with Google
-            </Button>
-          )}
-          <Field
-            label="Email"
-            autoCapitalize="none"
-            autoComplete="email"
-            keyboardType="email-address"
-            value={email}
-            onChangeText={setEmail}
-          />
-          <Field
-            label="Password"
-            secureTextEntry
-            autoComplete="current-password"
-            value={password}
-            onChangeText={setPassword}
-          />
-          <Button
-            block
-            loading={busy}
-            disabled={!email.trim() || !password}
-            onPress={() =>
-              act(async () => {
-                const { error } = await client.auth.signInWithPassword({
-                  email: email.trim(),
-                  password,
-                });
-                if (error) throw error;
-                setPassword("");
-              }, "Signed in")
-            }
-          >
-            Sign in with email
-          </Button>
-        </View>
-      )}
-    </Group>
-  );
 }
 
 function Group({ title, children }) {

@@ -27,9 +27,9 @@ import { useToast } from "../components/Toast";
 export default function Category() {
   const { id: idParam } = useLocalSearchParams();
   const id = typeof idParam === "string" ? idParam : "";
-  const { book, owner } = usePrayer();
+  const { book } = usePrayer();
   const item = book?.categories.find(
-    (row) => row.id === id || row.id === book.categoryIds?.[id],
+    (row) => row.id === id,
   );
   if (!book || (id && !item))
     return (
@@ -39,12 +39,12 @@ export default function Category() {
         </Text>
       </FormSheet>
     );
-  return <CategoryForm key={owner + (id || "")} item={item} />;
+  return <CategoryForm key={String(id || "")} item={item} />;
 }
 
 function CategoryForm({ item }) {
   const { colors } = useAppTheme();
-  const { book, edit, sync } = usePrayer();
+  const { book, edit } = usePrayer();
   const toast = useToast();
   const [original] = useState(item);
   const [name, setName] = useState(item?.name ?? "");
@@ -69,9 +69,7 @@ function CategoryForm({ item }) {
     setBusy(true);
     try {
       await edit((current) => {
-        const id =
-          current.categories.find((row) => row.id === original?.id)?.id ??
-          current.categoryIds?.[original?.id];
+        const id = current.categories.find((row) => row.id === original?.id)?.id;
         if (original && !current.categories.some((row) => row.id === id))
           throw Error("This category is no longer available.");
         const duplicate = findCategory(current, title);
@@ -99,7 +97,6 @@ function CategoryForm({ item }) {
         });
       });
       haptic.success();
-      sync();
       closeSheet();
       toast.show({
         message: original ? "Category saved" : `“${title}” created`,
@@ -123,13 +120,12 @@ function CategoryForm({ item }) {
     const ok = await confirmAction({
       title: `Delete “${original.name}”?`,
       message:
-        "This category has no requests. It will be removed from every device.",
+        "This category has no requests. It will be removed from your prayer book.",
       confirm: "Delete",
       destructive: true,
     });
     if (!ok) return;
     await edit((current) => apply(current, 0, { id: original.id }, "delete"));
-    sync();
     closeSheet();
     toast.show({ message: "Category deleted", icon: "delete" });
   }

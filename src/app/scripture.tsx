@@ -16,7 +16,7 @@ import { useToast } from "../components/Toast";
 
 export default function Scripture() {
   const { id } = useLocalSearchParams();
-  const { book, owner } = usePrayer();
+  const { book } = usePrayer();
   const request = book?.requests.find((item) => item.id === id);
   if (!request)
     return (
@@ -26,12 +26,12 @@ export default function Scripture() {
         </Text>
       </FormSheet>
     );
-  return <ScriptureForm key={owner + request.id} request={request} />;
+  return <ScriptureForm key={request.id} request={request} />;
 }
 
 function ScriptureForm({ request }) {
   const { colors } = useAppTheme();
-  const { edit, sync } = usePrayer();
+  const { edit } = usePrayer();
   const toast = useToast();
   const [content, setContent] = useState("");
   const [reference, setReference] = useState("");
@@ -69,7 +69,6 @@ function ScriptureForm({ request }) {
         });
       });
       haptic.success();
-      sync();
       closeSheet();
       toast.show({ message: "Scripture added", icon: "quote" });
     } catch (e) {

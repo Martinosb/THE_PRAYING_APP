@@ -37,7 +37,7 @@ const times = [
 
 export default function Onboarding() {
   const { colors, scheme } = useAppTheme();
-  const { book, edit, sync } = usePrayer();
+  const { book, edit } = usePrayer();
   const { prefs, update } = usePrefs();
   const [step, setStep] = useState(0);
   const [name, setName] = useState(prefs.name);
@@ -110,7 +110,6 @@ export default function Onboarding() {
         });
       });
       setCreatedId(id);
-      sync();
       next();
     } finally {
       setBusy(false);

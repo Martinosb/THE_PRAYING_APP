@@ -1,15 +1,13 @@
 import type { Book } from "./types";
-import {
-  useState,
-  useEffect,
-  useCallback,
-  useRef,
-  useLayoutEffect,
-} from "react";
-import { AppState } from "react-native";
-import { client } from "./account";
+import { useState, useEffect, useCallback } from "react";
 import storage from "./storage";
-import { empty, synchronize, apply, groups, remapOperation } from "./book";
+import { empty } from "./book";
+
+// Saved under this key since before accounts were removed, so the prayers
+// people already have on their phone keep loading.
+const key = "book.v1.guest";
+
+// One change at a time, so two quick edits never overwrite each other.
 let queue: Promise<unknown> = Promise.resolve();
 function run<T>(work: () => Promise<T>): Promise<T> {
   const job = queue.then(work);
@@ -19,107 +17,42 @@ function run<T>(work: () => Promise<T>): Promise<T> {
   );
   return job;
 }
-export function useBook(owner: string) {
-  const key = "book.v1." + owner;
-  const [view, setView] = useState<{ key: string; book: Book } | null>(null),
-    [status, setStatus] = useState("");
-  const syncing = useRef(new Set<string>()),
-    current = useRef(key);
-  useLayoutEffect(() => {
-    current.current = key;
-  }, [key]);
-  const read = useCallback(
-    async (): Promise<Book> => JSON.parse(await storage.getItem(key)) || empty(),
-    [key],
-  );
-  const write = useCallback(
-    async (book: Book) => {
-      await storage.setItem(key, JSON.stringify(book));
-      if (current.current === key) setView({ key, book });
-    },
-    [key],
-  );
+
+async function read(): Promise<Book> {
+  const saved = JSON.parse(await storage.getItem(key));
+  if (!saved) return empty();
+  // Drop leftovers from when prayers were synced to a server.
+  const { pending, categoryIds, imported, ...book } = saved;
+  return book;
+}
+
+/** The prayer book on this device. `book` is null until it has loaded. */
+export function useBook() {
+  const [book, setBook] = useState<Book | null>(null);
+
   const edit = useCallback(
-    (fn: (book: Book) => Book) => run(async () => write(fn(await read()))),
-    [read, write],
+    (fn: (book: Book) => Book) =>
+      run(async () => {
+        const next = fn(await read());
+        await storage.setItem(key, JSON.stringify(next));
+        setBook(next);
+      }),
+    [],
   );
-  const sync = useCallback(async () => {
-    if (!client || owner === "guest" || syncing.current.has(key)) return;
-    syncing.current.add(key);
-    setStatus("Syncing…");
-    try {
-      let more: boolean;
-      do {
-        const snapshot = await run(read);
-        const remote = await synchronize(snapshot, client, owner, (from, to) =>
-          run(async () => {
-            const local = await read();
-            await write({
-              ...local,
-              categoryIds: { ...local.categoryIds, [from]: to },
-            });
-          }),
-        );
-        more = await run(async () => {
-          if (current.current !== key) return false;
-          const local = await read();
-          const tail = local.pending.slice(snapshot.pending.length);
-          const categoryIds = local.categoryIds || {};
-          const imported = Object.fromEntries(
-            Object.entries(local.imported || {}).map(([source, id]) => [
-              source,
-              categoryIds[id] || id,
-            ]),
-          );
-          let next: Book = {
-            ...remote,
-            imported,
-            categoryIds,
-            prayerQueue: local.prayerQueue,
-            testimonies: local.testimonies,
-          };
-          for (const operation of tail) {
-            const patch = remapOperation(operation, categoryIds);
-            if (!patch) continue;
-            if (
-              patch.kind === "update" &&
-              !next[groups[patch.index]].some((row) => row.id === patch.row.id)
-            )
-              continue;
-            next = apply(next, patch.index, patch.row, patch.kind);
-          }
-          await write(next);
-          return tail.length > 0;
-        });
-      } while (more);
-      if (current.current === key) setStatus("Up to date");
-    } catch (e) {
-      if (current.current === key) setStatus("Sync pending · " + (e as Error).message);
-    } finally {
-      syncing.current.delete(key);
-    }
-  }, [owner, key, read, write]);
+
   useEffect(() => {
     let alive = true;
-    run(async () => {
-      const book = await read();
-      if (alive) setView({ key, book });
-    })
-      .then(() => {
-        if (alive) sync();
+    run(read)
+      .then((loaded) => {
+        if (alive) setBook(loaded);
       })
-      .catch((e) => setStatus(e.message));
-    const sub = AppState.addEventListener("change", (s) => {
-      if (s === "active") sync();
-    });
-    const timer = setInterval(() => {
-      if (AppState.currentState !== "background") sync();
-    }, 60000);
+      .catch(() => {
+        if (alive) setBook(empty());
+      });
     return () => {
       alive = false;
-      sub.remove();
-      clearInterval(timer);
     };
-  }, [key, read, sync]);
-  return { book: view?.key === key ? view.book : null, edit, sync, status };
+  }, []);
+
+  return { book, edit };
 }

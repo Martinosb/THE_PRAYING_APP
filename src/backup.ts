@@ -196,7 +196,6 @@ export function restoreBackup(
           requests: [],
           logs: [],
           scriptures: [],
-          pending: [],
           testimonies: {},
           // Pins and skips point at requests that are about to disappear.
           prayerQueue: undefined,

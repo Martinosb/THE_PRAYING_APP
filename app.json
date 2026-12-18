@@ -32,7 +32,6 @@
       "expo-notifications",
       "expo-sqlite",
       "expo-font",
-      "expo-web-browser",
       "expo-system-ui",
       "expo-sharing",
       [

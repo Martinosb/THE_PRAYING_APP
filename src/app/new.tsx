@@ -24,7 +24,7 @@ import type { Category, PrayerRequest } from "../types";
 
 export default function RequestFormScreen() {
   const { id, category } = useLocalSearchParams();
-  const { book, owner } = usePrayer();
+  const { book } = usePrayer();
   const request = book?.requests.find((item) => item.id === id);
   if (!book || (id && !request))
     return (
@@ -40,7 +40,7 @@ export default function RequestFormScreen() {
   );
   return (
     <RequestForm
-      key={owner + (id || "")}
+      key={String(id || "")}
       request={request}
       initialCategory={initialCategory}
     />
@@ -49,7 +49,7 @@ export default function RequestFormScreen() {
 
 function RequestForm({ request, initialCategory }) {
   const { colors } = useAppTheme();
-  const { book, edit, sync } = usePrayer();
+  const { book, edit } = usePrayer();
   const toast = useToast();
   const [original] = useState(request);
   const [categoryAtOpen] = useState(initialCategory);
@@ -118,11 +118,7 @@ function RequestForm({ request, initialCategory }) {
         ) {
           let category: Category | undefined =
             (wanted.id &&
-              old.categories.find(
-                (item) =>
-                  item.id === wanted.id ||
-                  item.id === old.categoryIds?.[wanted.id],
-              )) ||
+              old.categories.find((item) => item.id === wanted.id)) ||
             findCategory(old, wanted.name);
           if (!category) {
             if (wanted.name.length > 60)
@@ -159,7 +155,6 @@ function RequestForm({ request, initialCategory }) {
         return next;
       });
       haptic.success();
-      sync();
       closeSheet();
       if (!original)
         toast.show({

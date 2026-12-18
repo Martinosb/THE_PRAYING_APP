@@ -45,8 +45,7 @@ export function queueReason(entry, today) {
 
 export default function Today() {
   const { colors } = useAppTheme();
-  const { book, status, session } = usePrayer();
-  const syncPending = !!session && status.startsWith("Sync pending");
+  const { book } = usePrayer();
   const { prefs, update } = usePrefs();
   const actions = usePrayerActions();
   const today = useToday();
@@ -138,14 +137,6 @@ export default function Today() {
       }
       headerRight={
         <>
-          {syncPending && (
-            <HeaderButton
-              icon="cloudOff"
-              label="Changes waiting to sync. Opens settings."
-              color="subtle"
-              onPress={() => router.navigate("/settings")}
-            />
-          )}
           <HeaderButton
             icon="add"
             label="New request"
@@ -175,11 +166,7 @@ export default function Today() {
         />
       )}
       {!book ? (
-        status ? (
-          <Text color="muted">{status}</Text>
-        ) : (
-          <TodaySkeleton />
-        )
+        <TodaySkeleton />
       ) : current ? (
         <TodayCard
           key={current.request.id}

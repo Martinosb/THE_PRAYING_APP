@@ -1,5 +1,5 @@
-// The prayer book's data model. Rows mirror the `portal_*` tables in Supabase,
-// so field names stay snake_case; everything else is the app's own state.
+// The prayer book's data model. Everything lives on the device. Field names
+// stay snake_case so backup files and older saved books keep working.
 
 export type RequestStatus = "active" | "answered" | "archived";
 
@@ -55,12 +55,6 @@ export type RowPatch = Partial<Category & PrayerRequest & PrayerLog & Scripture>
 export type GroupIndex = 0 | 1 | 2 | 3;
 export type OperationKind = "create" | "update" | "delete";
 
-export type PendingOperation = {
-  index: number;
-  row: RowPatch;
-  kind: OperationKind;
-};
-
 export type Testimony = { note: string; at: string };
 
 export type PrayerQueuePreferences = {
@@ -70,18 +64,12 @@ export type PrayerQueuePreferences = {
   skippedOn?: string;
 };
 
-/** Everything stored on the device for one person (or the guest). */
+/** Everything the person has written, stored on the device. */
 export type Book = {
   categories: Category[];
   requests: PrayerRequest[];
   logs: PrayerLog[];
   scriptures: Scripture[];
-  /** Changes waiting to be sent to the server, oldest first. */
-  pending: PendingOperation[];
   testimonies?: Record<string, Testimony>;
   prayerQueue?: PrayerQueuePreferences;
-  /** Local category id -> id the server assigned. */
-  categoryIds?: Record<string, string>;
-  /** Guest row id -> id of the copy imported into this account. */
-  imported?: Record<string, string>;
 };

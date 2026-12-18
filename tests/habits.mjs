@@ -182,13 +182,6 @@ assert.notEqual(verseOfDay("2026-03-10"), verseOfDay("2026-03-11"));
   assert.equal(book.scriptures.length, 0);
   assert.deepEqual(book.prayerQueue.pinned, []);
   assert.equal(book.testimonies.r, undefined);
-  const deletes = book.pending.filter(
-    (operation) => operation.kind === "delete",
-  );
-  assert.deepEqual(
-    deletes.map((operation) => operation.index),
-    [2, 3, 1],
-  );
 }
 
 // Undoing a quick prayer removes only today's quick log.

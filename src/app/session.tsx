@@ -18,7 +18,7 @@ const presets = [5, 10, 15, 20, 30];
 
 export default function Session() {
   const { id } = useLocalSearchParams();
-  const { book, owner } = usePrayer();
+  const { book } = usePrayer();
   const request = book?.requests.find((item) => item.id === id);
   if (!request)
     return (
@@ -28,11 +28,11 @@ export default function Session() {
         </Text>
       </FormSheet>
     );
-  return <SessionForm key={owner + request.id} request={request} />;
+  return <SessionForm key={request.id} request={request} />;
 }
 
 function SessionForm({ request }) {
-  const { edit, sync } = usePrayer();
+  const { edit } = usePrayer();
   const toast = useToast();
   const [date, setDate] = useState(() => day());
   const [time, setTime] = useState("");
@@ -88,7 +88,6 @@ function SessionForm({ request }) {
         ),
       );
       haptic.success();
-      sync();
       closeSheet();
       toast.show({ message: "Prayer saved to your history", icon: "check" });
     } catch (e) {

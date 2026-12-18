@@ -304,7 +304,7 @@ function BreathIntro({ onDone }) {
 
 function Session({ list, onFinish }) {
   const { colors } = useAppTheme();
-  const { book, edit, sync } = usePrayer();
+  const { book, edit } = usePrayer();
   const { prefs, update } = usePrefs();
   const [index, setIndex] = useState(0);
   const [done, setDone] = useState(
@@ -351,7 +351,6 @@ function Session({ list, onFinish }) {
         randomUUID,
       ),
     );
-    sync();
     haptic.success();
     setBurst((value) => value + 1);
     const nextDone = [...done, { id: request.id, minutes }];

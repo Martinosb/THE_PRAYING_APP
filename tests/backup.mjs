@@ -25,10 +25,8 @@ function sampleBook() {
     ],
     scriptures: [{ id: "s1", request_id: "r1", content: "Be still", reference: "Psalm 46:10" }],
     testimonies: { r2: { note: "Passed!", at: "2026-12-02" } },
-    // These must never end up in a backup file.
-    pending: [{ index: 1, kind: "create", row: { id: "r1" } }],
-    categoryIds: { c1: "server-1" },
-    imported: { x: "y" },
+    // Bookkeeping that must never end up in a backup file.
+    prayerQueue: { pinned: ["r1"] },
   };
 }
 
@@ -47,11 +45,10 @@ test("a backup round-trips into an empty book", () => {
   assert.equal(summary.skipped, 0);
 });
 
-test("a backup never contains sync bookkeeping", () => {
+test("a backup never contains app bookkeeping", () => {
   const text = serializeBackup(createBackup(sampleBook()));
-  assert.ok(!text.includes("pending"));
-  assert.ok(!text.includes("categoryIds"));
-  assert.ok(!text.includes("server-1"));
+  assert.ok(!text.includes("prayerQueue"));
+  assert.ok(!text.includes("pinned"));
 });
 
 test("scope leaves parts out", () => {
@@ -98,12 +95,10 @@ test("replace swaps the book for the backup", () => {
     ...empty(),
     requests: [{ id: "old", title: "Old", status: "active" }],
     prayerQueue: { pinned: ["old"] },
-    pending: [{ index: 1, kind: "create", row: { id: "old" } }],
   };
   const { book } = restoreBackup(current, backup, "replace");
   assert.deepEqual(book.requests.map((r) => r.id), ["r1", "r2"]);
   assert.equal(book.prayerQueue, undefined);
-  assert.deepEqual(book.pending, []);
 });
 
 test("history for a request that is not there is skipped, not invented", () => {

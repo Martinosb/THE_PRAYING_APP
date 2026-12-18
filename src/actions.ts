@@ -16,21 +16,20 @@ import { haptic } from "./motion/haptics";
  * a haptic, a short confirmation and, where it can be reversed, Undo.
  */
 export function usePrayerActions() {
-  const { edit, sync } = usePrayer();
+  const { edit } = usePrayer();
   const toast = useToast();
 
   const run = useCallback(
     async (change) => {
       try {
         await edit(change);
-        sync();
         return true;
       } catch (error) {
         toast.show({ message: error.message || String(error), tone: "error" });
         return false;
       }
     },
-    [edit, sync, toast],
+    [edit, toast],
   );
 
   return useMemo(() => {

@@ -50,9 +50,7 @@ export default function Requests() {
   const search = useRef(null);
 
   const category = book?.categories.find(
-    (item) =>
-      item.id === categoryParam ||
-      item.id === book.categoryIds?.[categoryParam],
+    (item) => item.id === categoryParam,
   );
   const stats = useMemo(
     () => requestStats(book?.logs ?? [], today),

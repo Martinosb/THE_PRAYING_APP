@@ -1,23 +1,10 @@
-import React, { useEffect, useState, useContext, createContext } from "react";
-import { client } from "./account";
+import React, { useContext, createContext } from "react";
 import { useBook } from "./state";
 const BookContext = createContext(null);
 export const usePrayer = () => useContext(BookContext);
 export function Provider({ children }) {
-  const [session, setSession] = useState(client ? undefined : null);
-  useEffect(() => {
-    if (!client) return;
-    const { data } = client.auth.onAuthStateChange((_event, value) =>
-      setSession(value),
-    );
-    return () => data.subscription.unsubscribe();
-  }, []);
-  const owner = session?.user.id || "guest";
-  const state = useBook(owner);
-  if (session === undefined) return null;
+  const state = useBook();
   return (
-    <BookContext.Provider value={{ ...state, session, owner }}>
-      {children}
-    </BookContext.Provider>
+    <BookContext.Provider value={state}>{children}</BookContext.Provider>
   );
 }
