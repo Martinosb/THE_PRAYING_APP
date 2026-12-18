@@ -25,7 +25,7 @@ Run lint and typecheck before declaring any task done.
 
 ## Local testing
 
-From the repository root, use Node.js 24 and run `npm ci`, `npm run lint`, and `npx tsc --noEmit`. Guest-mode tests work without an environment file. Use `npm run web` for a quick UI check. Test device reminders and other native behavior on Android or iOS.
+From the repository root, use Node.js 24 and run `npm ci`, `npm run lint`, and `npx tsc --noEmit`. The app needs no account or environment file. Use `npm run web` for a quick UI check. Test device reminders and other native behavior on Android or iOS.
 
 ### Android and ADB
 
@@ -55,13 +55,13 @@ Install the current APK on a **disposable emulator** first. The test starts by c
 maestro --device emulator-5554 test .maestro/prayer.yaml
 ```
 
-Maestro reports which steps passed or failed. The flow checks that a request can be created, prayed for, marked answered, and found after restarting the app. Run backend sync checks separately against a local Supabase instance using the setup in [README.md](README.md#verification).
+Maestro reports which steps passed or failed. The flow checks that a request can be created, prayed for, marked answered, and found after restarting the app.
 
 ## TypeScript conventions
 
-- Source is TypeScript: `.tsx` for files with JSX, `.ts` otherwise. Shared data types (`PrayerRequest`, `Book`, `Category` and so on) live in `src/types.ts`; rows keep the snake_case names of the Supabase tables.
-- `strict` is still off. New code should still be fully typed (no implicit `any` in new files), and `src/book.ts`, `src/prayer-stats.ts`, `src/categories.ts`, `src/habits/` and `src/ai/payloads.ts` already pass `noImplicitAny`.
-- Modules that `tests/*.mjs` or the Supabase edge function load directly (`src/book.ts`, `src/prayer-stats.ts`, `src/categories.ts`, `src/ai/payloads.ts`, `src/habits/{milestones,paths,streak,verses,week-summary}.ts`, `supabase/functions/ai/tasks.ts`) run through Node's type stripping, not Metro. Inside them, import relative files with an explicit `.ts` extension, use `import type` for type-only imports, and avoid enums, namespaces and constructor parameter properties. Everything else imports without an extension.
+- Source is TypeScript: `.tsx` for files with JSX, `.ts` otherwise. Shared data types (`PrayerRequest`, `Book`, `Category` and so on) live in `src/types.ts`; field names stay snake_case so backup files and older saved books keep working.
+- `strict` is still off. New code should still be fully typed (no implicit `any` in new files), and `src/book.ts`, `src/prayer-stats.ts`, `src/categories.ts`, and `src/habits/` already pass `noImplicitAny`.
+- Modules that `tests/*.mjs` load directly (`src/book.ts`, `src/prayer-stats.ts`, `src/categories.ts`, `src/backup.ts`, `src/backup-crypto.ts`, `src/csv.ts`, `src/journal.ts`, `src/habits/{milestones,paths,streak,verses,week-summary,backup-reminder}.ts`) run through Node's type stripping, not Metro. Inside them, import relative files with an explicit `.ts` extension, use `import type` for type-only imports, and avoid enums, namespaces and constructor parameter properties. Everything else imports without an extension.
 
 ## Navigation & Routing
 
