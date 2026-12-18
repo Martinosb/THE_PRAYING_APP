@@ -118,10 +118,10 @@ export function parseBackup(text: string): Backup {
   try {
     raw = JSON.parse(text);
   } catch {
-    throw new BackupError("That file isn't a Still Hour backup.");
+    throw new BackupError("That file isn't a backup from The Praying App.");
   }
   if (!isObject(raw) || raw.format !== BACKUP_FORMAT)
-    throw new BackupError("That file isn't a Still Hour backup.");
+    throw new BackupError("That file isn't a backup from The Praying App.");
   if (typeof raw.version !== "number" || raw.version < 1)
     throw new BackupError("This backup has no version number.");
   if (raw.version > BACKUP_VERSION)
