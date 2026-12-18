@@ -1,5 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, ScrollView, TextInput, View } from "react-native";
+import {
+  Platform,
+  Pressable,
+  ScrollView,
+  StatusBar as RNStatusBar,
+  TextInput,
+  View,
+} from "react-native";
 import Animated, {
   Easing,
   FadeIn,
@@ -13,7 +20,7 @@ import Animated, {
   withSequence,
   withTiming,
 } from "react-native-reanimated";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { router, useLocalSearchParams } from "expo-router";
 import { randomUUID } from "expo-crypto";
@@ -134,10 +141,26 @@ function FocusShell({ children }) {
   const { colors } = useAppTheme();
   // The screen stays on while praying, especially with a quiet timer.
   useKeepAwake("pray");
+  // This screen is a full-screen modal. A <SafeAreaView> can measure its
+  // insets as 0 while the modal fades in, which slides the buttons under the
+  // status bar. The hook re-renders when the real insets arrive, and the floor
+  // keeps the buttons clear of the clock even if the first reading is wrong.
+  const insets = useSafeAreaInsets();
+  const topFloor =
+    Platform.OS === "ios" ? 47 : (RNStatusBar.currentHeight ?? 24);
   return (
-    <View style={{ flex: 1, backgroundColor: colors.featured }}>
+    <View
+      style={{
+        flex: 1,
+        backgroundColor: colors.featured,
+        paddingTop: Math.max(insets.top, topFloor),
+        paddingBottom: insets.bottom,
+        paddingLeft: insets.left,
+        paddingRight: insets.right,
+      }}
+    >
       <StatusBar style="light" />
-      <SafeAreaView style={{ flex: 1 }}>{children}</SafeAreaView>
+      {children}
     </View>
   );
 }
