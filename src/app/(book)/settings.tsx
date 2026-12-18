@@ -29,8 +29,6 @@ import { TimeField } from "../../components/TimeField";
 import { Toggle } from "../../components/Toggle";
 import { BackupSettings } from "../../components/BackupSettings";
 import { useToast } from "../../components/Toast";
-import { useAI } from "../../ai/use-ai";
-import { AI_DISCLOSURE } from "../../ai/components";
 
 const appearanceLabels = { system: "System", light: "Light", dark: "Dark" };
 
@@ -154,8 +152,6 @@ export default function Settings() {
       </Group>
 
       <BackupSettings />
-
-      <Companion />
 
       <Account />
 
@@ -349,37 +345,6 @@ function Reminders() {
           label="Private notifications"
         />
       </Row>
-    </Group>
-  );
-}
-
-function Companion() {
-  const ai = useAI();
-  const { prefs } = usePrefs();
-  const detail =
-    ai.status === "unavailable"
-      ? "Needs an account, which this build doesn’t include."
-      : ai.status === "signed-out"
-        ? "Sign in below to use it."
-        : "Verses, prayer prompts, quick capture, testimonies, reflections, themes and search by meaning.";
-  return (
-    <Group title="AI companion">
-      <Row icon="sparkle" label="AI suggestions" detail={detail}>
-        <Toggle
-          value={prefs.ai && ai.status !== "unavailable"}
-          disabled={ai.status === "unavailable" || ai.status === "signed-out"}
-          onChange={(enabled) => ai.setEnabled(enabled)}
-          label="AI suggestions"
-          testID="settings-ai"
-        />
-      </Row>
-      <View style={{ paddingHorizontal: space.lg, paddingBottom: space.lg }}>
-        <Text variant="caption" color="muted">
-          {AI_DISCLOSURE} Suggestions are a starting point. Change or ignore
-          them freely. Turning this off also clears saved suggestions from
-          this device.
-        </Text>
-      </View>
     </Group>
   );
 }

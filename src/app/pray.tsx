@@ -49,8 +49,6 @@ import { Button } from "../components/Button";
 import { Icon } from "../components/Icon";
 import { IconButton } from "../components/IconButton";
 import { ArchMark } from "../components/ArchMark";
-import { usePrayPrompts } from "../ai/pray-prompts";
-import { AILabel } from "../ai/components";
 import { ProgressRing } from "../components/ProgressRing";
 import { WeekStrip } from "../components/Habit";
 import { Menu } from "../components/Menu";
@@ -320,9 +318,7 @@ function Session({ list, onFinish }) {
   useEffect(() => {
     pageStart.current = Date.now();
   }, []);
-  const guided = usePrayPrompts(list);
   const request = list[index];
-  const guide = guided[request.id];
   const category = book.categories.find(
     (item) => item.id === request.category_id,
   );
@@ -477,17 +473,16 @@ function Session({ list, onFinish }) {
             </View>
           )}
           <Animated.View
-            key={guide ? "guided" : "general"}
-            entering={FadeInDown.delay(guide ? 150 : 500).duration(500)}
+            key="general"
+            entering={FadeInDown.delay(500).duration(500)}
             style={{ gap: space.xs }}
           >
-            {!!guide && <AILabel onFeatured>A prompt for this request</AILabel>}
             <Text
               variant="callout"
               color="featuredMuted"
               style={{ fontFamily: fonts.serifItalic, fontSize: 17 }}
             >
-              {guide || prompts[(index + list.length) % prompts.length]}
+              {prompts[(index + list.length) % prompts.length]}
             </Text>
           </Animated.View>
           {noting ? (

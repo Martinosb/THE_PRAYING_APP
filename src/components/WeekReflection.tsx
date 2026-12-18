@@ -15,11 +15,9 @@ export type WeekReflectionProps = {
   summary: ReturnType<typeof lastWeekSummary>;
   goal: number;
   onClose: () => void;
-  /** An AI reflection already written on Journey. */
-  insight?: string | null;
 };
 
-export function WeekReflection({ summary, goal, onClose, insight = null }: WeekReflectionProps) {
+export function WeekReflection({ summary, goal, onClose }: WeekReflectionProps) {
   const { colors } = useAppTheme();
   const message =
     summary.days >= goal
@@ -85,11 +83,6 @@ export function WeekReflection({ summary, goal, onClose, insight = null }: WeekR
           .filter(Boolean)
           .join(" · ")}
       </Text>
-      {!!insight && (
-        <Text variant="scripture" style={{ fontSize: 16, lineHeight: 23 }}>
-          {insight}
-        </Text>
-      )}
     </Animated.View>
   );
 }
