@@ -54,14 +54,14 @@ export type RestoreSummary = {
 /** A problem with a backup file, worded so it can be shown to the person. */
 export class BackupError extends Error {}
 
-/** `stillhour-backup-2026-12-18.json` */
-export function backupFileName(date = new Date()): string {
+/** `stillhour-backup-2026-12-18.json`, or `…-protected.json` for a password-protected one. */
+export function backupFileName(date = new Date(), protectedFile = false): string {
   const day = [
     date.getFullYear(),
     String(date.getMonth() + 1).padStart(2, "0"),
     String(date.getDate()).padStart(2, "0"),
   ].join("-");
-  return `${BACKUP_FORMAT}-${day}.json`;
+  return `${BACKUP_FORMAT}-${day}${protectedFile ? "-protected" : ""}.json`;
 }
 
 export function createBackup(

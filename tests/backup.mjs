@@ -131,4 +131,8 @@ test("a newer backup version asks for an app update", () => {
 
 test("file name carries the local date", () => {
   assert.equal(backupFileName(new Date(2026, 11, 18)), "stillhour-backup-2026-12-18.json");
+  assert.equal(
+    backupFileName(new Date(2026, 11, 18), true),
+    "stillhour-backup-2026-12-18-protected.json",
+  );
 });

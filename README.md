@@ -129,8 +129,9 @@ The Praying App has no accounts, no server and no analytics. Prayers are some of
 - **Nothing is uploaded.** The app makes no network requests of its own. Reminders are scheduled on the phone, and the only things that leave it are files you choose to share.
 - **No sign-in.** There is nothing to log into, and nothing to leak, sell or hand over.
 - **Back up on your terms.** In **Settings → Backup**, choose what to include (prayer requests with their categories and scripture, prayer history, testimonies) and export a file. Save it to your own files or cloud drive.
+- **Optional password.** Turn on **Protect with a password** and the file is encrypted on your phone before it is shared. Cloud drives and email only ever see unreadable data. If the password is lost, the backup can't be opened, and nobody can recover it for you.
 - **Restore anywhere.** Import a backup on a new phone. **Merge** adds what's missing and never changes what's there (a category with the same name joins the one you have). **Replace** swaps your prayer book for the backup, after a confirmation.
-- **Safe to open.** Backup files are checked before anything changes. Files that aren't backups, or that came from a newer version of the app, are rejected with a clear message.
+- **Safe to open.** Backup files are checked before anything changes. A wrong password, a damaged or edited file, a file that isn't a backup, or one from a newer version of the app is rejected with a clear message.
 
 Because nothing is stored elsewhere, **deleting the app deletes your prayers**. Export a backup from time to time.
 
@@ -143,7 +144,7 @@ Because nothing is stored elsewhere, **deleting the app deletes your prayers**. 
 | Animation and gestures | React Native Reanimated 4, Gesture Handler 3, react-native-svg |
 | UI | Custom design system, expo-symbols, Newsreader and Inter fonts, expo-glass-effect, expo-blur |
 | Local data | expo-sqlite key-value store (native), localStorage (web) |
-| Backup | expo-file-system and expo-sharing, a versioned JSON file |
+| Backup | expo-file-system and expo-sharing, a versioned JSON file; optional encryption with scrypt and XChaCha20-Poly1305 ([@noble/ciphers](https://github.com/paulmillr/noble-ciphers), [@noble/hashes](https://github.com/paulmillr/noble-hashes)) |
 | Device APIs | expo-notifications, expo-haptics, expo-sharing, react-native-view-shot, expo-keep-awake, expo-store-review |
 | Quality | ESLint (Expo config with React Compiler rules), TypeScript, Node test runner, Maestro |
 | Delivery | EAS Build and EAS Submit |
@@ -164,7 +165,7 @@ flowchart LR
 - **Local only.** The book (categories, requests, logs and scriptures), plus testimonies and queue preferences, is saved on the device. There is no backend.
 - **One change at a time.** Edits go through a single queue, so two quick changes never overwrite each other.
 - **Pure, tested logic.** Streaks, grace days, weeks, milestones, the prayer queue and backup and restore are plain functions with no UI dependencies, covered by unit tests.
-- **Backups are validated.** `src/backup.ts` checks every file before it touches the book, so a bad or newer file can never half-apply.
+- **Backups are validated.** `src/backup.ts` checks every file before it touches the book, so a bad or newer file can never half-apply. `src/backup-crypto.ts` seals a file with a key stretched from the password, and refuses wrong passwords and tampering.
 
 ## Getting started
 
@@ -219,6 +220,7 @@ npx tsc --noEmit
 TZ=America/New_York node tests/progress.mjs   # progress statistics across a DST change
 TZ=America/New_York node tests/habits.mjs     # streaks, grace days, weeks, milestones, deletes
 node tests/backup.mjs                         # backup files: create, validate, merge and replace
+node tests/backup-crypto.mjs                  # password protection: wrong password, tampering, hostile files
 ```
 
 **End-to-end ([Maestro](https://docs.maestro.dev)).** Run these on a disposable emulator, because they clear the app's data.
@@ -265,6 +267,7 @@ src/
 ├── book.ts                 Data model and operations
 ├── state.ts                On-device book state
 ├── backup.ts               Backup files: create, validate and restore
+├── backup-crypto.ts        Password protection for backup files
 ├── reminders.ts            Notification planning and routing
 └── theme.tsx               Light and dark palettes
 tests/                      Unit and integration tests

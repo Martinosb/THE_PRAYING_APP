@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Platform, View } from "react-native";
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
+import { getRandomBytes } from "expo-crypto";
 import { usePrayer } from "../context";
 import {
   BackupError,
@@ -12,11 +13,18 @@ import {
   serializeBackup,
 } from "../backup";
 import type { Backup, BackupScope, RestoreMode } from "../backup";
+import {
+  MIN_PASSWORD_LENGTH,
+  decryptBackup,
+  encryptBackup,
+  isEncryptedBackup,
+} from "../backup-crypto";
 import { confirmAction } from "../confirm";
 import { plural } from "../format";
 import { radius, space } from "../design/tokens";
 import { useAppTheme } from "../theme";
 import { Button } from "./Button";
+import { Field } from "./Field";
 import { Icon } from "./Icon";
 import { Text } from "./Text";
 import { Toggle } from "./Toggle";
@@ -38,19 +46,35 @@ export function BackupSettings() {
   const [busy, setBusy] = useState(false);
   // A file that was read and checked, waiting for Merge or Replace.
   const [pending, setPending] = useState<Backup | null>(null);
+  // Protecting an export with a password.
+  const [protect, setProtect] = useState(false);
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  // A protected file that was picked and is waiting for its password.
+  const [locked, setLocked] = useState<string | null>(null);
+  const [unlockPassword, setUnlockPassword] = useState("");
 
   // Picking and sharing files is a phone feature; the web preview skips it.
   if (Platform.OS === "web") return null;
 
   const nothingChosen = !scope.requests && !scope.history && !scope.testimonies;
+  const passwordError =
+    protect && password.length > 0 && password.length < MIN_PASSWORD_LENGTH
+      ? `Use at least ${MIN_PASSWORD_LENGTH} characters.`
+      : protect && confirmPassword.length > 0 && confirmPassword !== password
+        ? "The passwords don’t match."
+        : "";
+  const passwordReady =
+    !protect || (password.length >= MIN_PASSWORD_LENGTH && password === confirmPassword);
 
   async function exportBackup() {
     if (!book) return;
     setBusy(true);
     try {
-      const file = new File(Paths.cache, backupFileName());
+      const plain = serializeBackup(createBackup(book, scope));
+      const file = new File(Paths.cache, backupFileName(new Date(), protect));
       file.create({ overwrite: true });
-      file.write(serializeBackup(createBackup(book, scope)));
+      file.write(protect ? await encryptBackup(plain, password, getRandomBytes) : plain);
       if (!(await Sharing.isAvailableAsync())) {
         toast.show({ message: "Sharing isn’t available on this device." });
         return;
@@ -60,8 +84,15 @@ export function BackupSettings() {
         UTI: "public.json",
         dialogTitle: "Save your prayer backup",
       });
-    } catch {
-      toast.show({ message: "Couldn’t make the backup. Try again." });
+      setPassword("");
+      setConfirmPassword("");
+    } catch (error) {
+      toast.show({
+        message:
+          error instanceof BackupError
+            ? error.message
+            : "Couldn’t make the backup. Try again.",
+      });
     } finally {
       setBusy(false);
     }
@@ -72,13 +103,40 @@ export function BackupSettings() {
     try {
       const picked = await File.pickFileAsync();
       if (picked.canceled) return;
-      setPending(parseBackup(await picked.result.text()));
+      const text = await picked.result.text();
+      setPending(null);
+      if (isEncryptedBackup(text)) {
+        setLocked(text);
+        setUnlockPassword("");
+      } else {
+        setLocked(null);
+        setPending(parseBackup(text));
+      }
     } catch (error) {
       toast.show({
         message:
           error instanceof BackupError
             ? error.message
             : "Couldn’t read that file.",
+      });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function unlock() {
+    if (!locked) return;
+    setBusy(true);
+    try {
+      setPending(parseBackup(await decryptBackup(locked, unlockPassword)));
+      setLocked(null);
+      setUnlockPassword("");
+    } catch (error) {
+      toast.show({
+        message:
+          error instanceof BackupError
+            ? error.message
+            : "Couldn’t open that file.",
       });
     } finally {
       setBusy(false);
@@ -182,6 +240,64 @@ export function BackupSettings() {
         <View
           style={{
             flexDirection: "row",
+            alignItems: "center",
+            gap: space.md,
+            paddingHorizontal: space.lg,
+            paddingVertical: space.md,
+            borderTopWidth: 1,
+            borderTopColor: colors.divider,
+          }}
+        >
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text variant="bodyStrong">Protect with a password</Text>
+            <Text variant="caption" color="muted">
+              Recommended if you save it to a cloud drive or send it to yourself
+            </Text>
+          </View>
+          <Toggle
+            value={protect}
+            onChange={(value) => {
+              setProtect(value);
+              if (!value) {
+                setPassword("");
+                setConfirmPassword("");
+              }
+            }}
+            label="Protect with a password"
+          />
+        </View>
+        {protect && (
+          <View style={{ gap: space.md, paddingHorizontal: space.lg, paddingBottom: space.lg }}>
+            <Field
+              label="Password"
+              value={password}
+              onChangeText={setPassword}
+              secureTextEntry
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete="off"
+              maxLength={200}
+            />
+            <Field
+              label="Repeat the password"
+              value={confirmPassword}
+              onChangeText={setConfirmPassword}
+              secureTextEntry
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete="off"
+              maxLength={200}
+              error={passwordError}
+            />
+            <Text variant="caption" color="muted">
+              If you forget this password, the backup can’t be opened. Nobody can
+              recover it for you.
+            </Text>
+          </View>
+        )}
+        <View
+          style={{
+            flexDirection: "row",
             gap: space.sm,
             padding: space.lg,
             borderTopWidth: 1,
@@ -191,7 +307,7 @@ export function BackupSettings() {
           <Button
             icon="share"
             onPress={exportBackup}
-            disabled={busy || !book || nothingChosen}
+            disabled={busy || !book || nothingChosen || !passwordReady}
             style={{ flex: 1 }}
           >
             Export
@@ -206,6 +322,46 @@ export function BackupSettings() {
             Import
           </Button>
         </View>
+        {locked && (
+          <View
+            style={{
+              gap: space.md,
+              padding: space.lg,
+              borderTopWidth: 1,
+              borderTopColor: colors.divider,
+            }}
+          >
+            <View style={{ flexDirection: "row", gap: space.sm, alignItems: "center" }}>
+              <Icon name="lock" size={18} color="muted" />
+              <Text variant="bodyStrong" style={{ flex: 1 }}>
+                This backup is protected
+              </Text>
+            </View>
+            <Field
+              label="Password"
+              value={unlockPassword}
+              onChangeText={setUnlockPassword}
+              secureTextEntry
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete="off"
+              maxLength={200}
+              onSubmitEditing={unlock}
+            />
+            <View style={{ flexDirection: "row", gap: space.sm }}>
+              <Button
+                onPress={unlock}
+                disabled={busy || !unlockPassword}
+                style={{ flex: 1 }}
+              >
+                Unlock
+              </Button>
+              <Button variant="tertiary" onPress={() => setLocked(null)} disabled={busy}>
+                Cancel
+              </Button>
+            </View>
+          </View>
+        )}
         {pending && (
           <View
             style={{
