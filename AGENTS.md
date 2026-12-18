@@ -57,6 +57,12 @@ maestro --device emulator-5554 test .maestro/prayer.yaml
 
 Maestro reports which steps passed or failed. The flow checks that a request can be created, prayed for, marked answered, and found after restarting the app. Run backend sync checks separately against a local Supabase instance using the setup in [README.md](README.md#verification).
 
+## TypeScript conventions
+
+- Source is TypeScript: `.tsx` for files with JSX, `.ts` otherwise. Shared data types (`PrayerRequest`, `Book`, `Category` and so on) live in `src/types.ts`; rows keep the snake_case names of the Supabase tables.
+- `strict` is still off. New code should still be fully typed (no implicit `any` in new files), and `src/book.ts`, `src/prayer-stats.ts`, `src/categories.ts`, `src/habits/` and `src/ai/payloads.ts` already pass `noImplicitAny`.
+- Modules that `tests/*.mjs` or the Supabase edge function load directly (`src/book.ts`, `src/prayer-stats.ts`, `src/categories.ts`, `src/ai/payloads.ts`, `src/habits/{milestones,paths,streak,verses,week-summary}.ts`, `supabase/functions/ai/tasks.ts`) run through Node's type stripping, not Metro. Inside them, import relative files with an explicit `.ts` extension, use `import type` for type-only imports, and avoid enums, namespaces and constructor parameter properties. Everything else imports without an extension.
+
 ## Navigation & Routing
 
 - Use **Expo Router** for all navigation. Routes live in `src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`.

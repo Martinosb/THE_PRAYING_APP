@@ -151,9 +151,9 @@ flowchart LR
 ```
 
 - **The Groq key never ships in the app.** The app calls the `ai` Edge Function with the signed-in user’s token. The function checks the token, counts the request against a daily limit and calls Groq.
-- **Nothing is stored on the server** except a per-user daily request count. Results are cached on the device (`src/ai/cache.js`) and cleared when AI is turned off.
+- **Nothing is stored on the server** except a per-user daily request count. Results are cached on the device (`src/ai/cache.ts`) and cleared when AI is turned off.
 - **Scripture can’t be made up.** The model only picks ids from `supabase/functions/ai/kjv-catalog.json` (234 verses with topics). The verse text always comes from that file.
-- **Output is checked.** `supabase/functions/ai/tasks.js` builds every prompt, keeps the person’s text inside a data block the model is told not to obey, and validates each reply (indexes in range, no duplicates, length limits) before it reaches the app.
+- **Output is checked.** `supabase/functions/ai/tasks.ts` builds every prompt, keeps the person’s text inside a data block the model is told not to obey, and validates each reply (indexes in range, no duplicates, length limits) before it reaches the app.
 
 ### Set it up
 
@@ -193,7 +193,7 @@ python3 scripts/build-kjv-catalog.py en_kjv.json supabase/functions/ai/kjv-catal
 | Backend | Supabase: Postgres with row-level security, Auth with Google OAuth and email, and an Edge Function for AI |
 | AI | Groq (chat completions in JSON mode, Whisper speech-to-text) through the `ai` Edge Function |
 | Device APIs | expo-audio, expo-notifications, expo-haptics, expo-sharing, react-native-view-shot, expo-keep-awake, expo-store-review |
-| Quality | ESLint (Expo config with React Compiler rules), TypeScript checking of JavaScript, Node test runner, Maestro |
+| Quality | ESLint (Expo config with React Compiler rules), TypeScript, Node test runner, Maestro |
 | Delivery | EAS Build and EAS Submit |
 
 ## Architecture
@@ -265,7 +265,7 @@ Expo embeds `EXPO_PUBLIC_` values in the app bundle, so only ever use the publis
 | `npm run ios` | Build and run a native iOS development build (macOS) |
 | `npm run web` | Run in the browser |
 | `npm run lint` | Lint with ESLint (Expo and React Compiler rules) |
-| `npx tsc --noEmit` | Type-check the JavaScript |
+| `npx tsc --noEmit` | Type-check the project |
 | `npx expo install <pkg>` | Add a dependency at the version that matches the SDK |
 | `npx expo install --fix` | Fix any dependency versions that don't match the SDK |
 | `npx expo-doctor` | Diagnose dependency and config problems |
@@ -320,19 +320,19 @@ npx eas-cli@latest submit --platform all                            # submit to 
 src/
 ├── app/                    Routes (Expo Router)
 │   ├── (book)/             Tabs: Today, Requests, Journey, Settings
-│   ├── onboarding.js       First-run flow
-│   ├── pray.js             Focus mode
-│   ├── celebrate.js        Answered prayers and milestones
-│   └── new.js, quick-add.js, help-pray.js, session.js, scripture.js, category.js, answered.js   Form sheets
+│   ├── onboarding.tsx      First-run flow
+│   ├── pray.tsx            Focus mode
+│   ├── celebrate.tsx       Answered prayers and milestones
+│   └── new.tsx, quick-add.tsx, help-pray.tsx, session.tsx, scripture.tsx, category.tsx, answered.tsx  Form sheets
 ├── ai/                     AI companion: server calls, caching, inputs, voice and shared UI
 ├── components/             Design system components (Text, Button, Chip, Toast, TodayCard…)
 ├── design/                 Tokens (spacing, type, motion) and fonts
 ├── habits/                 Streaks, milestones, verses, insights (pure logic)
 ├── motion/                 Haptics and layout transition helpers
-├── book.js                 Data model, operations and Supabase sync
-├── state.js                Local-first book state and the sync loop
-├── reminders.js            Notification planning and routing
-└── theme.js                Light and dark palettes
+├── book.ts                 Data model, operations and Supabase sync
+├── state.ts                Local-first book state and the sync loop
+├── reminders.ts            Notification planning and routing
+└── theme.tsx               Light and dark palettes
 supabase/functions/ai/      Edge Function: auth, limits, Groq calls, prompts and the KJV catalog
 supabase/migrations/        Database changes (AI usage counts)
 scripts/                    Tools, such as the KJV catalog builder
