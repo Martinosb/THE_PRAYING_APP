@@ -194,6 +194,18 @@ export default function Today() {
           position={celebration ? prayedCount : position}
           total={dailyTotal}
           behind={Math.min(2, upcoming.length)}
+          next={
+            upcoming[0]
+              ? {
+                  request: upcoming[0].request,
+                  category: categoryOf(upcoming[0].request),
+                  reason: queueReason(upcoming[0], today),
+                  pinned: upcoming[0].pinned,
+                  scripture: scripture(upcoming[0].request.id),
+                  position: Math.min(dailyTotal, position + 1),
+                }
+              : null
+          }
           celebrating={!!celebration}
           showHint={!prefs.hints.cardSwipe}
           onPray={() =>

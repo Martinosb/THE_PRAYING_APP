@@ -7,6 +7,7 @@ import Animated, {
   Keyframe,
   useAnimatedReaction,
   useAnimatedStyle,
+  useDerivedValue,
   useSharedValue,
   withDelay,
   withSpring,
@@ -35,6 +36,15 @@ const leave = new Keyframe({
   100: { opacity: 0, transform: [{ translateY: -28 }, { scale: 0.95 }] },
 }).duration(260);
 
+export type NextPreview = {
+  request: any;
+  category?: any;
+  reason: string;
+  pinned?: boolean;
+  scripture?: { text: string, reference?: string } | null;
+  position: number;
+};
+
 export type TodayCardProps = {
   request: any;
   category?: any;
@@ -46,6 +56,8 @@ export type TodayCardProps = {
   total: number;
   /** Cards waiting underneath (0–2 are drawn). */
   behind: number;
+  /** The prayer waiting underneath, drawn as a preview while the top card swipes away. */
+  next?: NextPreview | null;
   /** Show the "Prayed" state. */
   celebrating?: boolean;
   showHint?: boolean;
@@ -69,6 +81,7 @@ export function TodayCard({
   position,
   total,
   behind,
+  next = null,
   celebrating = false,
   showHint = false,
   onPray,
@@ -174,17 +187,19 @@ export function TodayCard({
       },
     ],
   }));
-  const deckStyle = useAnimatedStyle(() => {
-    const lift = interpolate(
-      Math.abs(x.value),
-      [0, threshold],
-      [0, 1],
-      Extrapolation.CLAMP,
-    );
-    return ({
-      transform: [{ translateY: -6 * lift }, { scale: 0.95 + 0.03 * lift }],
-    } as any);
-  });
+  // 0 at rest, 1 once the card is dragged past the threshold.
+  const lift = useDerivedValue(() =>
+    interpolate(Math.abs(x.value), [0, threshold], [0, 1], Extrapolation.CLAMP),
+  );
+  const deckStyle = useAnimatedStyle(
+    () =>
+      ({
+        // Scale from the bottom edge so the deck keeps peeking out below the
+        // card, and finish at full size so the hand-off to the top is seamless.
+        transformOrigin: "50% 100%",
+        transform: [{ scale: 0.95 + 0.05 * lift.value }],
+      } as any),
+  );
 
   return (
     <View style={{ paddingBottom: behind > 1 ? 18 : behind > 0 ? 10 : 0 }}>
@@ -196,7 +211,16 @@ export function TodayCard({
             deckStyle,
           ]}
         >
-          <DeckLayer depth={1} />
+          {next ? (
+            <NextCardPreview
+              next={next}
+              total={total}
+              lift={lift}
+              showHint={showHint && !celebrating}
+            />
+          ) : (
+            <DeckLayer depth={1} />
+          )}
         </Animated.View>
       )}
       <Animated.View
@@ -238,53 +262,15 @@ export function TodayCard({
                 paddingBottom: space.sm,
               }}
             >
-              <CardHeader
+              <CardFace
+                request={request}
                 category={category}
+                reason={reason}
                 pinned={pinned}
+                scripture={scripture}
                 position={position}
                 total={total}
               />
-              <Text
-                variant="title"
-                color="onFeatured"
-                style={{ fontSize: 30, lineHeight: 36 }}
-                numberOfLines={4}
-              >
-                {request.title}
-              </Text>
-              <Text variant="captionStrong" color="featuredAccent">
-                {reason}
-              </Text>
-              {!!request.details && (
-                <Text variant="callout" color="featuredMuted" numberOfLines={3}>
-                  {request.details}
-                </Text>
-              )}
-              {!!scripture && (
-                <View
-                  style={{
-                    borderLeftWidth: 2,
-                    borderLeftColor: colors.featuredAccent,
-                    paddingLeft: space.md,
-                    gap: 2,
-                    marginTop: space.xs,
-                  }}
-                >
-                  <Text
-                    variant="scripture"
-                    color="onFeatured"
-                    numberOfLines={3}
-                    style={{ fontSize: 17, lineHeight: 24 }}
-                  >
-                    {scripture.text}
-                  </Text>
-                  {!!scripture.reference && (
-                    <Text variant="caption" color="featuredAccent">
-                      {scripture.reference}
-                    </Text>
-                  )}
-                </View>
-              )}
             </PressableScale>
             <View
               style={{
@@ -352,6 +338,168 @@ export function TodayCard({
           </Animated.View>
         </GestureDetector>
       </Animated.View>
+    </View>
+  );
+}
+
+function CardFace({
+  request,
+  category,
+  reason,
+  pinned,
+  scripture,
+  position,
+  total,
+}) {
+  const { colors } = useAppTheme();
+  return (
+    <>
+      <CardHeader
+                category={category}
+                pinned={pinned}
+                position={position}
+                total={total}
+              />
+              <Text
+                variant="title"
+                color="onFeatured"
+                style={{ fontSize: 30, lineHeight: 36 }}
+                numberOfLines={4}
+              >
+                {request.title}
+              </Text>
+              <Text variant="captionStrong" color="featuredAccent">
+                {reason}
+              </Text>
+              {!!request.details && (
+                <Text variant="callout" color="featuredMuted" numberOfLines={3}>
+                  {request.details}
+                </Text>
+              )}
+              {!!scripture && (
+                <View
+                  style={{
+                    borderLeftWidth: 2,
+                    borderLeftColor: colors.featuredAccent,
+                    paddingLeft: space.md,
+                    gap: 2,
+                    marginTop: space.xs,
+                  }}
+                >
+                  <Text
+                    variant="scripture"
+                    color="onFeatured"
+                    numberOfLines={3}
+                    style={{ fontSize: 17, lineHeight: 24 }}
+                  >
+                    {scripture.text}
+                  </Text>
+                  {!!scripture.reference && (
+                    <Text variant="caption" color="featuredAccent">
+                      {scripture.reference}
+                    </Text>
+                  )}
+                </View>
+              )}
+    </>
+  );
+}
+
+/**
+ * What waits underneath the top card: a full copy of the next prayer's card
+ * (same colour, content and buttons) that is only there to be looked at. A dim
+ * veil lifts as the top card is dragged away, so at rest the deck reads as
+ * separate cards and mid-swipe the next one looks just like the top card.
+ */
+function NextCardPreview({ next, total, lift, showHint }) {
+  const { colors } = useAppTheme();
+  const veil = useAnimatedStyle(() => ({
+    opacity: interpolate(lift.value, [0, 1], [0.55, 0]),
+  }));
+  return (
+    <View
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={{
+        flex: 1,
+        backgroundColor: colors.featured,
+        borderRadius: radius.xl,
+        borderCurve: "continuous",
+        overflow: "hidden",
+      }}
+    >
+      <View
+        style={{ padding: space.xxl, gap: space.md, paddingBottom: space.sm }}
+      >
+        <CardFace
+          request={next.request}
+          category={next.category}
+          reason={next.reason}
+          pinned={!!next.pinned}
+          scripture={next.scripture ?? null}
+          position={next.position}
+          total={total}
+        />
+      </View>
+      <View
+        style={{
+          flexDirection: "row",
+          gap: space.sm,
+          padding: space.xxl,
+          paddingTop: space.md,
+        }}
+      >
+        <Button
+          variant="featured"
+          icon="pray"
+          onPress={() => {}}
+          style={{ flex: 1 }}
+        >
+          Pray
+        </Button>
+        <IconButton
+          icon="check"
+          label="Mark as prayed"
+          variant="onFeatured"
+          size={54}
+          haptic={null}
+          onPress={() => {}}
+        />
+        <IconButton
+          icon="skip"
+          label="Skip for today"
+          variant="onFeatured"
+          size={54}
+          onPress={() => {}}
+        />
+      </View>
+      {showHint && (
+        <View
+          style={{
+            alignItems: "center",
+            paddingBottom: space.lg,
+            marginTop: -space.sm,
+          }}
+        >
+          <Text variant="caption" color="featuredMuted">
+            Swipe right when you’ve prayed · left to skip
+          </Text>
+        </View>
+      )}
+      <Animated.View
+        style={[
+          {
+            position: "absolute",
+            left: 0,
+            right: 0,
+            top: 0,
+            bottom: 0,
+            backgroundColor: "#000",
+          },
+          veil,
+        ]}
+      />
     </View>
   );
 }
