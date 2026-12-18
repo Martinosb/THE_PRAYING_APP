@@ -170,7 +170,9 @@ export default function Today() {
       {book && shouldRemindBackup(book, prefs) && (
         <BackupNudge
           hasBackedUp={!!prefs.lastBackupAt}
-          onBackUp={() => router.navigate("/settings")}
+          onBackUp={() =>
+            router.navigate({ pathname: "/settings", params: { focus: "backup" } })
+          }
           onLater={() => update({ backupSnoozedUntil: snoozeUntil() })}
         />
       )}

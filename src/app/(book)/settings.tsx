@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Linking, Platform, View } from "react-native";
 import Animated, { FadeIn } from "react-native-reanimated";
 import { randomUUID } from "expo-crypto";
 import Constants from "expo-constants";
+import { router, useLocalSearchParams } from "expo-router";
 import { usePrefs } from "../../prefs";
 import {
   remindersSupported,
@@ -27,10 +28,26 @@ import { BackupSettings } from "../../components/BackupSettings";
 const appearanceLabels = { system: "System", light: "Light", dark: "Dark" };
 
 export default function Settings() {
+  // `focus=backup` comes from the reminder on Today: scroll to Backup and
+  // point it out, so nobody has to hunt for it.
+  const { focus } = useLocalSearchParams<{ focus?: string }>();
+  const scroll = useRef<Animated.ScrollView>(null);
+  const [backupY, setBackupY] = useState<number | null>(null);
+  const [highlight, setHighlight] = useState(0);
+  useEffect(() => {
+    if (focus !== "backup" || backupY === null) return;
+    // Give the tab a moment to appear before scrolling.
+    const timer = setTimeout(() => {
+      scroll.current?.scrollTo({ y: Math.max(0, backupY - space.lg), animated: true });
+      setHighlight((count) => count + 1);
+      router.setParams({ focus: undefined });
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [focus, backupY]);
   const { preference, selectAppearance } = useAppTheme();
   const { prefs, update } = usePrefs();
   return (
-    <Screen title="Settings">
+    <Screen title="Settings" ref={scroll}>
       <Group title="You">
         <View style={{ padding: space.lg }}>
           <Field
@@ -145,7 +162,10 @@ export default function Settings() {
         </View>
       </Group>
 
-      <BackupSettings />
+      <BackupSettings
+        highlight={highlight}
+        onLayout={(event) => setBackupY(event.nativeEvent.layout.y)}
+      />
 
       <Group title="About">
         <Row

@@ -1,5 +1,12 @@
-import React, { useState } from "react";
-import { Platform, View } from "react-native";
+import React, { useEffect, useState } from "react";
+import { Platform, View, type LayoutChangeEvent } from "react-native";
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withSequence,
+  withTiming,
+} from "react-native-reanimated";
 import { File, Paths } from "expo-file-system";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
@@ -40,8 +47,26 @@ import { useToast } from "./Toast";
  * Export the prayer book to a file and restore it from one. Nothing leaves the
  * device except through the share sheet the person chooses from.
  */
-export function BackupSettings() {
+export type BackupSettingsProps = {
+  /** Counts up each time the section should be pointed out. */
+  highlight?: number;
+  onLayout?: (event: LayoutChangeEvent) => void;
+};
+
+export function BackupSettings({ highlight = 0, onLayout = undefined }: BackupSettingsProps) {
   const { colors } = useAppTheme();
+  // A gold ring that fades in and out when the section is pointed out.
+  const glow = useSharedValue(0);
+  useEffect(() => {
+    if (!highlight) return;
+    glow.set(
+      withSequence(
+        withTiming(1, { duration: 300 }),
+        withDelay(1800, withTiming(0, { duration: 700 })),
+      ),
+    );
+  }, [highlight, glow]);
+  const ring = useAnimatedStyle(() => ({ opacity: glow.value }));
   const toast = useToast();
   const { book, edit } = usePrayer();
   const { prefs, update } = usePrefs();
@@ -234,15 +259,28 @@ export function BackupSettings() {
   }
 
   return (
-    <View style={{ gap: space.sm }}>
-      <Text
-        variant="overline"
-        color="muted"
-        accessibilityRole="header"
-        style={{ paddingHorizontal: space.xs }}
-      >
-        Backup
-      </Text>
+    <View style={{ gap: space.sm }} onLayout={onLayout}>
+      <View>
+        <Text
+          variant="overline"
+          color="muted"
+          accessibilityRole="header"
+          style={{ paddingHorizontal: space.xs }}
+        >
+          Backup
+        </Text>
+        {/* The same heading in gold, faded in while the section is pointed out. */}
+        <Animated.View
+          pointerEvents="none"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={[{ position: "absolute", left: 0, top: 0 }, ring]}
+        >
+          <Text variant="overline" color="gold" style={{ paddingHorizontal: space.xs }}>
+            Backup
+          </Text>
+        </Animated.View>
+      </View>
       <View
         style={{
           borderRadius: radius.lg,
@@ -522,6 +560,23 @@ export function BackupSettings() {
             </View>
           </View>
         )}
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            {
+              position: "absolute",
+              left: 0,
+              right: 0,
+              top: 0,
+              bottom: 0,
+              borderRadius: radius.lg,
+              borderCurve: "continuous",
+              borderWidth: 2,
+              borderColor: colors.goldBright,
+            },
+            ring,
+          ]}
+        />
       </View>
     </View>
   );
