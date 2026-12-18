@@ -130,8 +130,11 @@ The Praying App has no accounts, no server and no analytics. Prayers are some of
 - **No sign-in.** There is nothing to log into, and nothing to leak, sell or hand over.
 - **Back up on your terms.** In **Settings → Backup**, choose what to include (prayer requests with their categories and scripture, prayer history, testimonies) and export a file. Save it to your own files or cloud drive.
 - **Optional password.** Turn on **Protect with a password** and the file is encrypted on your phone before it is shared. Cloud drives and email only ever see unreadable data. If the password is lost, the backup can't be opened, and nobody can recover it for you.
+- **A gentle reminder.** Prayers live only on the phone, so Today shows a quiet card, after two weeks without a backup and again after a month with new prayers written, with a **Back up now** button. **Not now** hides it for two weeks, and it never appears for an empty book.
 - **Restore anywhere.** Import a backup on a new phone. **Merge** adds what's missing and never changes what's there (a category with the same name joins the one you have). **Replace** swaps your prayer book for the backup, after a confirmation.
 - **Safe to open.** Backup files are checked before anything changes. A wrong password, a damaged or edited file, a file that isn't a backup, or one from a newer version of the app is rejected with a clear message.
+
+**Other ways to keep your prayers.** Besides the restorable backup, **Settings → Backup** can make a **PDF journal** (a readable keepsake, grouped by category, with answered prayers, testimonies and prayer history) and a **spreadsheet** (CSV) of your requests or prayer history for Excel or Google Sheets. These are for reading and keeping, and can't be restored into the app. They aren't password protected, so keep them somewhere private.
 
 Because nothing is stored elsewhere, **deleting the app deletes your prayers**. Export a backup from time to time.
 
@@ -144,7 +147,7 @@ Because nothing is stored elsewhere, **deleting the app deletes your prayers**. 
 | Animation and gestures | React Native Reanimated 4, Gesture Handler 3, react-native-svg |
 | UI | Custom design system, expo-symbols, Newsreader and Inter fonts, expo-glass-effect, expo-blur |
 | Local data | expo-sqlite key-value store (native), localStorage (web) |
-| Backup | expo-file-system and expo-sharing, a versioned JSON file; optional encryption with scrypt and XChaCha20-Poly1305 ([@noble/ciphers](https://github.com/paulmillr/noble-ciphers), [@noble/hashes](https://github.com/paulmillr/noble-hashes)) |
+| Backup and export | expo-file-system, expo-sharing and expo-print (PDF), a versioned JSON file; optional encryption with scrypt and XChaCha20-Poly1305 ([@noble/ciphers](https://github.com/paulmillr/noble-ciphers), [@noble/hashes](https://github.com/paulmillr/noble-hashes)) |
 | Device APIs | expo-notifications, expo-haptics, expo-sharing, react-native-view-shot, expo-keep-awake, expo-store-review |
 | Quality | ESLint (Expo config with React Compiler rules), TypeScript, Node test runner, Maestro |
 | Delivery | EAS Build and EAS Submit |
@@ -221,6 +224,9 @@ TZ=America/New_York node tests/progress.mjs   # progress statistics across a DST
 TZ=America/New_York node tests/habits.mjs     # streaks, grace days, weeks, milestones, deletes
 node tests/backup.mjs                         # backup files: create, validate, merge and replace
 node tests/backup-crypto.mjs                  # password protection: wrong password, tampering, hostile files
+node tests/backup-reminder.mjs                # when to nudge for a backup
+node tests/journal.mjs                        # PDF journal: sections, scope and HTML escaping
+node tests/csv.mjs                            # spreadsheets: quoting and formula safety
 ```
 
 **End-to-end ([Maestro](https://docs.maestro.dev)).** Run these on a disposable emulator, because they clear the app's data.
@@ -268,6 +274,8 @@ src/
 ├── state.ts                On-device book state
 ├── backup.ts               Backup files: create, validate and restore
 ├── backup-crypto.ts        Password protection for backup files
+├── journal.ts              The printable PDF journal (HTML builder)
+├── csv.ts                  Spreadsheet exports
 ├── reminders.ts            Notification planning and routing
 └── theme.tsx               Light and dark palettes
 tests/                      Unit and integration tests

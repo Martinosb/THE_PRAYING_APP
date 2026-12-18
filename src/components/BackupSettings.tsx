@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Platform, View } from "react-native";
 import { File, Paths } from "expo-file-system";
+import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import { getRandomBytes } from "expo-crypto";
 import { usePrayer } from "../context";
@@ -20,6 +21,9 @@ import {
   encryptBackup,
   isEncryptedBackup,
 } from "../backup-crypto";
+import { csvFileName, historyCsv, requestsCsv } from "../csv";
+import type { CsvKind } from "../csv";
+import { buildJournalHtml, journalFileName } from "../journal";
 import { confirmAction } from "../confirm";
 import { plural } from "../format";
 import { radius, space } from "../design/tokens";
@@ -27,6 +31,7 @@ import { useAppTheme } from "../theme";
 import { Button } from "./Button";
 import { Field } from "./Field";
 import { Icon } from "./Icon";
+import { SegmentedControl } from "./SegmentedControl";
 import { Text } from "./Text";
 import { Toggle } from "./Toggle";
 import { useToast } from "./Toast";
@@ -46,6 +51,9 @@ export function BackupSettings() {
     testimonies: true,
   });
   const [busy, setBusy] = useState(false);
+  // What to make: the app's own backup, a readable PDF, or a spreadsheet.
+  const [format, setFormat] = useState<"backup" | "journal" | "sheet">("backup");
+  const [sheetKind, setSheetKind] = useState<CsvKind>("requests");
   // A file that was read and checked, waiting for Merge or Replace.
   const [pending, setPending] = useState<Backup | null>(null);
   // Protecting an export with a password.
@@ -59,7 +67,8 @@ export function BackupSettings() {
   // Picking and sharing files is a phone feature; the web preview skips it.
   if (Platform.OS === "web") return null;
 
-  const nothingChosen = !scope.requests && !scope.history && !scope.testimonies;
+  const nothingChosen =
+    format !== "sheet" && !scope.requests && !scope.history && !scope.testimonies;
   const passwordError =
     protect && password.length > 0 && password.length < MIN_PASSWORD_LENGTH
       ? `Use at least ${MIN_PASSWORD_LENGTH} characters.`
@@ -67,7 +76,49 @@ export function BackupSettings() {
         ? "The passwords don’t match."
         : "";
   const passwordReady =
+    format !== "backup" ||
     !protect || (password.length >= MIN_PASSWORD_LENGTH && password === confirmPassword);
+
+  /** Open the share sheet for a file. Returns false if sharing isn't possible. */
+  async function shareFile(file: File, mimeType: string, UTI: string, dialogTitle: string) {
+    if (!(await Sharing.isAvailableAsync())) {
+      toast.show({ message: "Sharing isn’t available on this device." });
+      return false;
+    }
+    await Sharing.shareAsync(file.uri, { mimeType, UTI, dialogTitle });
+    return true;
+  }
+
+  async function exportJournal() {
+    if (!book) return;
+    setBusy(true);
+    try {
+      const html = buildJournalHtml(book, scope, { name: prefs.name });
+      // A4 at 72 points per inch.
+      const printed = new File((await Print.printToFileAsync({ html, width: 595, height: 842 })).uri);
+      await printed.move(new File(Paths.cache, journalFileName()), { overwrite: true });
+      await shareFile(printed, "application/pdf", "com.adobe.pdf", "Save your prayer journal");
+    } catch {
+      toast.show({ message: "Couldn’t make the journal. Try again." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function exportSheet() {
+    if (!book) return;
+    setBusy(true);
+    try {
+      const file = new File(Paths.cache, csvFileName(sheetKind));
+      file.create({ overwrite: true });
+      file.write(sheetKind === "requests" ? requestsCsv(book) : historyCsv(book));
+      await shareFile(file, "text/csv", "public.comma-separated-values-text", "Save your spreadsheet");
+    } catch {
+      toast.show({ message: "Couldn’t make the spreadsheet. Try again." });
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function exportBackup() {
     if (!book) return;
@@ -213,7 +264,49 @@ export function BackupSettings() {
               : "No backup saved yet."}
           </Text>
         </View>
-        {(
+        <View
+          style={{
+            gap: space.sm,
+            paddingHorizontal: space.lg,
+            paddingBottom: space.lg,
+          }}
+        >
+          <SegmentedControl
+            label="What to save"
+            value={format}
+            onChange={(value) => setFormat(value as typeof format)}
+            options={[
+              { value: "backup", label: "Backup" },
+              { value: "journal", label: "PDF journal" },
+              { value: "sheet", label: "Spreadsheet" },
+            ]}
+          />
+          <Text variant="caption" color="muted">
+            {format === "backup"
+              ? "A file you can restore from on this or a new phone."
+              : format === "journal"
+                ? "A readable keepsake you can print or share. It can’t be restored into the app."
+                : "A table you can open in Excel or Google Sheets. It can’t be restored into the app, and it isn’t password protected."}
+          </Text>
+          {format === "sheet" && (
+            <SegmentedControl
+              label="Spreadsheet contents"
+              value={sheetKind}
+              onChange={(value) => setSheetKind(value as CsvKind)}
+              options={[
+                { value: "requests", label: "Requests" },
+                { value: "history", label: "Prayer history" },
+              ]}
+            />
+          )}
+          {format === "journal" && (
+            <Text variant="caption" color="muted">
+              The journal isn’t password protected. Keep it somewhere private.
+            </Text>
+          )}
+        </View>
+        {format !== "sheet" &&
+          (
           [
             ["requests", "Prayer requests", "With categories and scripture"],
             ["history", "Prayer history", "Every time you prayed, with notes"],
@@ -245,6 +338,8 @@ export function BackupSettings() {
             />
           </View>
         ))}
+        {format === "backup" && (
+          <>
         <View
           style={{
             flexDirection: "row",
@@ -303,6 +398,8 @@ export function BackupSettings() {
             </Text>
           </View>
         )}
+          </>
+        )}
         <View
           style={{
             flexDirection: "row",
@@ -314,23 +411,35 @@ export function BackupSettings() {
         >
           <Button
             icon="share"
-            onPress={exportBackup}
+            onPress={
+              format === "backup"
+                ? exportBackup
+                : format === "journal"
+                  ? exportJournal
+                  : exportSheet
+            }
             disabled={busy || !book || nothingChosen || !passwordReady}
             style={{ flex: 1 }}
           >
-            Export
+            {format === "backup"
+              ? "Export"
+              : format === "journal"
+                ? "Create PDF"
+                : "Create spreadsheet"}
           </Button>
-          <Button
-            variant="secondary"
-            icon="restore"
-            onPress={chooseFile}
-            disabled={busy || !book}
-            style={{ flex: 1 }}
-          >
-            Import
-          </Button>
+          {format === "backup" && (
+            <Button
+              variant="secondary"
+              icon="restore"
+              onPress={chooseFile}
+              disabled={busy || !book}
+              style={{ flex: 1 }}
+            >
+              Import
+            </Button>
+          )}
         </View>
-        {locked && (
+        {format === "backup" && locked && (
           <View
             style={{
               gap: space.md,
@@ -370,7 +479,7 @@ export function BackupSettings() {
             </View>
           </View>
         )}
-        {pending && (
+        {format === "backup" && pending && (
           <View
             style={{
               gap: space.md,
