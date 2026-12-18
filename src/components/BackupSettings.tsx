@@ -4,6 +4,7 @@ import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { getRandomBytes } from "expo-crypto";
 import { usePrayer } from "../context";
+import { usePrefs } from "../prefs";
 import {
   BackupError,
   backupFileName,
@@ -38,6 +39,7 @@ export function BackupSettings() {
   const { colors } = useAppTheme();
   const toast = useToast();
   const { book, edit } = usePrayer();
+  const { prefs, update } = usePrefs();
   const [scope, setScope] = useState<BackupScope>({
     requests: true,
     history: true,
@@ -86,6 +88,7 @@ export function BackupSettings() {
       });
       setPassword("");
       setConfirmPassword("");
+      update({ lastBackupAt: new Date().toISOString(), backupSnoozedUntil: "" });
     } catch (error) {
       toast.show({
         message:
@@ -203,6 +206,11 @@ export function BackupSettings() {
           <Text variant="caption" color="muted">
             Your prayers live only on this phone. Save a copy to your own
             files or cloud drive so you never lose them.
+          </Text>
+          <Text variant="captionStrong" color="muted">
+            {prefs.lastBackupAt
+              ? `Last backup: ${new Date(prefs.lastBackupAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}`
+              : "No backup saved yet."}
           </Text>
         </View>
         {(

@@ -23,6 +23,8 @@ import { ProgressRing } from "../../../components/ProgressRing";
 import { RequestRow, RowGroup } from "../../../components/RequestRow";
 import { StreakChip, VerseCard, WeekStrip } from "../../../components/Habit";
 import { TodayCard } from "../../../components/TodayCard";
+import { BackupNudge } from "../../../components/BackupNudge";
+import { shouldRemindBackup, snoozeUntil } from "../../../habits/backup-reminder";
 import { TodaySkeleton } from "../../../components/Skeleton";
 import { ArchMark } from "../../../components/ArchMark";
 import { PressableScale } from "../../../components/PressableScale";
@@ -163,6 +165,13 @@ export default function Today() {
           summary={lastWeekSummary(book, today)}
           goal={prefs.weeklyGoal}
           onClose={() => update({ reflectionSeenWeek: weekStart(today) })}
+        />
+      )}
+      {book && shouldRemindBackup(book, prefs) && (
+        <BackupNudge
+          hasBackedUp={!!prefs.lastBackupAt}
+          onBackUp={() => router.navigate("/settings")}
+          onLater={() => update({ backupSnoozedUntil: snoozeUntil() })}
         />
       )}
       {!book ? (

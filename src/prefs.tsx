@@ -25,6 +25,9 @@ export const defaultPrefs = {
   milestonesReady: false,
   reflectionSeenWeek: "",
   reviewPromptedAt: "",
+  // Prayers live only on the phone, so we remind people to back them up.
+  lastBackupAt: "",
+  backupSnoozedUntil: "",
   hints: ({} as Record<string, boolean>),
 };
 
