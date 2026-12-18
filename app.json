@@ -46,7 +46,8 @@
             "backgroundColor": "#1F3A2F"
           }
         }
-      ]
+      ],
+      "expo-status-bar"
     ],
     "extra": {
       "router": {
