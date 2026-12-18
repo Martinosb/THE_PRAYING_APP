@@ -9,14 +9,15 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.connexional.stillhour",
-      "buildNumber": "1",
+      "buildNumber": "2",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
       "package": "com.connexional.stillhour",
-      "versionCode": 2,
+      "versionCode": 3,
+      "allowBackup": false,
       "adaptiveIcon": {
         "foregroundImage": "./assets/icon.png",
         "backgroundColor": "#193C33"
